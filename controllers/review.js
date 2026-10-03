@@ -3,9 +3,12 @@ const Listing=require('../models/listing.js');
 
 module.exports.createReview=async(req,res)=>{
     let listing=await Listing.findById(req.params.id);
+    if(!listing){
+        req.flash('error','listing you requested does not exist');
+        return res.redirect('/listings');
+    }
     let newReview=new Review(req.body.review);
     newReview.author=req.user._id;
-    // console.log(newReview);
     listing.reviews.push(newReview);
 
     await newReview.save();

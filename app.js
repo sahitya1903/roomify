@@ -1,7 +1,6 @@
 if (process.env.NODE_ENV != 'production') {
     require('dotenv').config();
 }
-// console.log(process.env.SECRET);
 
 const express = require('express');
 const app = express();
@@ -9,11 +8,16 @@ const mongoose = require('mongoose');
 // const dbUrl="mongodb://127.0.0.1:27017/roomify";
 
 const dbUrl = process.env.ATLASDB_URL;
-const dns = require('dns');
-dns.setServers(['1.1.1.1', '8.8.8.8']);
+const isProduction = process.env.NODE_ENV === 'production';
 
+// Optional: use specific DNS servers (comma separated), e.g. DNS_SERVERS=1.1.1.1,8.8.8.8
+// Useful when the local network's DNS can't resolve mongodb+srv:// Atlas URLs.
+if (process.env.DNS_SERVERS) {
+    require('dns').setServers(process.env.DNS_SERVERS.split(',').map(s => s.trim()));
+}
 
 const path = require('path');
+const helmet = require('helmet');
 const methodOverride = require('method-override');
 const ejsMate = require('ejs-mate');
 const ExpressError = require('./utils/ExpressError.js');
@@ -23,6 +27,7 @@ const flash = require('connect-flash');
 const passport = require('passport');
 const LocalStrategy = require('passport-local');
 const User = require('./models/user.js');
+const { csrfToken, verifyCsrf } = require('./middleware.js');
 
 const MongoStore = require('connect-mongo').default;
 
@@ -30,19 +35,33 @@ const listingRouter = require('./routes/listing.js');
 const reviewRouter = require('./routes/review.js');
 const userRouter = require('./routes/user.js')
 
-main()
-    .then(() => console.log('Connected to DB'))
-    .catch(err => console.log(err));
-
-async function main() {
-    await mongoose.connect(dbUrl);
+// Set TRUST_PROXY (e.g. TRUST_PROXY=1) when running behind a reverse proxy / load balancer
+// that terminates HTTPS, so secure cookies and client IPs (rate limiting) work correctly.
+if (process.env.TRUST_PROXY) {
+    const value = process.env.TRUST_PROXY;
+    app.set('trust proxy', /^\d+$/.test(value) ? Number(value) : value);
 }
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.engine('ejs', ejsMate);
+
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            "script-src": ["'self'", "https://cdn.jsdelivr.net", "https://api.mapbox.com"],
+            "img-src": ["'self'", "data:", "blob:", "https:"],
+            "connect-src": ["'self'", "https://api.mapbox.com", "https://*.tiles.mapbox.com", "https://events.mapbox.com"],
+            "worker-src": ["'self'", "blob:"],
+            "child-src": ["blob:"],
+            // browsers on plain-http localhost would otherwise try to load assets over https
+            "upgrade-insecure-requests": isProduction ? [] : null,
+        },
+    },
+}));
+
 app.use(express.urlencoded({ extended: true }));
 app.use(methodOverride('_method'));
-app.engine('ejs', ejsMate);
 app.use(express.static(path.join(__dirname, '/public')));
 
 const store = MongoStore.create({
@@ -62,11 +81,12 @@ const sessionOptions = {
     store,
     secret: process.env.SECRET,
     resave: false,
-    saveUninitialized: true,
+    saveUninitialized: false,
     cookie: {
-        expires: Date.now() + 7 * 24 * 60 * 60 * 1000,  //time in ms
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        httpOnly: true
+        maxAge: 7 * 24 * 60 * 60 * 1000,  //time in ms
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: 'auto', // secure whenever the request came over HTTPS
     }
 }
 
@@ -88,14 +108,8 @@ app.use((req, res, next) => {
     next();
 })
 
-// app.get('/getDemoUser',async(req,res)=>{
-//     let fakeUser=new User({
-//         email:'abc@gmail.com',
-//         username:'abc',
-//     });
-//     let registeredUser=await User.register(fakeUser,'helloWorld');
-//     res.send(registeredUser);
-// })
+app.use(csrfToken);
+app.use(verifyCsrf);
 
 app.get("/", (req, res) => {
     res.redirect("/listings");
@@ -112,11 +126,31 @@ app.use((req, res, next) => {
 
 //Error Handler
 app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.name === 'CastError') {               // invalid id in the url
+        err = new ExpressError(404, 'Page not found');
+    } else if (err.name === 'MulterError') {      // e.g. image too large
+        err = new ExpressError(400, err.code === 'LIMIT_FILE_SIZE' ? 'Image must be 5 MB or smaller' : err.message);
+    }
     let { statusCode = 500, message = 'Some error occurred' } = err;
-    // res.status(statusCode).send(message);
-    res.status(statusCode).render('error.ejs', { err });
+    if (statusCode >= 500) {
+        console.error(err);
+        message = 'Something went wrong. Please try again.'; // don't leak internal error details
+    }
+    res.status(statusCode).render('error.ejs', { err: { statusCode, message } });
 })
 
-app.listen(8080, () => {
-    console.log('server listening on port 8080');
-})
+const port = process.env.PORT || 8080;
+
+mongoose.connect(dbUrl)
+    .then(() => {
+        console.log('Connected to DB');
+        app.listen(port, (err) => {
+            if (err) throw err;
+            console.log(`server listening on port ${port}`);
+        });
+    })
+    .catch(err => {
+        console.error('Could not connect to DB', err);
+        process.exit(1);
+    });

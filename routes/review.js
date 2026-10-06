@@ -5,7 +5,7 @@ const {validateReview, isLoggedIn, isReviewAuthor}=require('../middleware.js');
 const reviewController=require('../controllers/review.js');
 
 //ADD Review Route
-router.post("/",validateReview,wrapAsync(reviewController.createReview));
+router.post("/",isLoggedIn,validateReview,wrapAsync(reviewController.createReview));
 
 //Delete Review Route
 router.delete("/:reviewId",isLoggedIn,isReviewAuthor,wrapAsync(reviewController.deleteReview));

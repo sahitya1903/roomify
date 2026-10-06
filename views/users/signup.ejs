@@ -3,6 +3,7 @@
     <div class="col-6 offset-3">
         <h3 >SignUp on Roomify</h2>
         <form action="/signup" method="post" novalidate class="needs-validation">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="mb-3">
                 <label for="username" class="form-label">Username</label>
                 <input name="username" id="username" type="text" class="form-control" required>

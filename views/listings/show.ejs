@@ -1,8 +1,5 @@
 <% layout("/layouts/boilerplate") %>
-<script>
-const mapToken = "<%=process.env.MAP_TOKEN%>";
-const listing = JSON.parse('<%- JSON.stringify(listing) %>');
-</script>
+<script type="application/json" id="map-data"><%- mapData %></script>
 
 <body>
 <div class="row mt-3">
@@ -13,7 +10,7 @@ const listing = JSON.parse('<%- JSON.stringify(listing) %>');
     <div class="card col-6 offset-3 show-card listing-card">
         <img src="<%= listing.image.url %>" class="card-img-top show-img" alt="listing-image">
         <div class="card-body">
-            <h6 class="card-text">Owned by <i><%= listing.owner.username %></i></h6>
+            <h6 class="card-text">Owned by <i><%= listing.owner ? listing.owner.username : 'Unknown' %></i></h6>
             <p class="card-text"><%= listing.description %> <br>
                 &#8377;<%= listing.price %>/night <br>
                 <%= listing.location %>, <%= listing.country %>
@@ -23,11 +20,12 @@ const listing = JSON.parse('<%- JSON.stringify(listing) %>');
     <br>
 
 
-    <% if(currUser && currUser._id.equals(listing.owner._id)){%>
+    <% if(currUser && listing.owner && currUser._id.equals(listing.owner._id)){%>
         <div class="btns col-6 offset-3">
             <a href="/listings/<%= listing._id %>/edit" class="btn btn-dark edit-btn action-btn">Edit</a>
 
             <form action="/listings/<%= listing._id %>/?_method=DELETE" method="post">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button class="btn btn-dark action-btn">Delete</button>
             </form>
         </div>
@@ -39,6 +37,7 @@ const listing = JSON.parse('<%- JSON.stringify(listing) %>');
             <h4>Leave a Review</h4>
             <form method="post" action="/listings/<%= listing._id %>/reviews" novalidate
                 class="mb-3 mt-3 needs-validation">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
             <label for="rating" class="form-label">Rating</label>
             <fieldset class="starability-slot">
@@ -71,17 +70,20 @@ const listing = JSON.parse('<%- JSON.stringify(listing) %>');
     <% if(listing.reviews.length>0){ %>
         <div class="row">
             <h4>All reviews</h4>
-            <% for(review of listing.reviews){ %>
+            <% for(let review of listing.reviews){ %>
                 <div class="card col-3 mb-3 ms-2">
                     <div class="card-body">
-                        <h5 class="card-title"><%= review.author.username %></h5>
+                        <h5 class="card-title"><%= review.author ? review.author.username : 'Deleted user' %></h5>
                         <p class="starability-result card-text" data-rating="<%= review.rating %>">Rated: 3 stars</p>
                         <p class="card-text"> <%= review.comment %></p>
                     </div>
+                    <% if(currUser && review.author && currUser._id.equals(review.author._id)){ %>
                     <form class="mb-3" method="post"
                         action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=DELETE">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button class="btn btn-sm btn-dark">Delete</button>
                     </form>
+                    <% } %>
                 </div>
             <% } %>
         </div>

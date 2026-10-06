@@ -5,7 +5,7 @@
             <h3>Edit listing</h3>
             <h5>Listing ID: <%= listing._id %></h5>
             <form method="post" 
-            action="/listings/<%= listing._id %>?_method=PUT"
+            action="/listings/<%= listing._id %>?_method=PUT&_csrf=<%= csrfToken %>"
             novalidate
             class="needs-validation"
             enctype="multipart/form-data">

@@ -161,6 +161,11 @@ roomify/
    CLOUD_NAME=<your-cloudinary-cloud-name>
    CLOUD_APIKEY=<your-cloudinary-api-key>
    CLOUD_APISECRET=<your-cloudinary-api-secret>
+
+   # Optional
+   PORT=8080                    # port to listen on (default 8080)
+   DNS_SERVERS=1.1.1.1,8.8.8.8  # custom DNS, if your network can't resolve mongodb+srv:// URLs
+   TRUST_PROXY=1                # set when running behind a reverse proxy / load balancer that handles HTTPS
    ```
 
 ### 🗃️ Database Initialization (Optional)

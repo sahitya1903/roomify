@@ -1,11 +1,15 @@
+// Load .env in development (Node's built-in loader; existing env vars win)
 if (process.env.NODE_ENV != 'production') {
-    require('dotenv').config();
+    try {
+        process.loadEnvFile();
+    } catch (err) {
+        if (err.code !== 'ENOENT') throw err;
+    }
 }
 
 const express = require('express');
 const app = express();
 const mongoose = require('mongoose');
-// const dbUrl="mongodb://127.0.0.1:27017/roomify";
 
 const dbUrl = process.env.ATLASDB_URL;
 const isProduction = process.env.NODE_ENV === 'production';
@@ -64,8 +68,17 @@ app.use(express.urlencoded({ extended: true }));
 app.use(methodOverride('_method'));
 app.use(express.static(path.join(__dirname, '/public')));
 
+// for Docker / load balancer health checks (before sessions, so it never creates one)
+app.get('/healthz', (req, res) => {
+    const up = mongoose.connection.readyState === 1;
+    res.status(up ? 200 : 503).send(up ? 'ok' : 'db not connected');
+});
+
+// one MongoDB connection, shared by mongoose and the session store
+const dbReady = mongoose.connect(dbUrl);
+
 const store = MongoStore.create({
-    mongoUrl: dbUrl,
+    clientPromise: dbReady.then(m => m.connection.getClient()),
     crypto: {
         secret: process.env.SECRET,
     },
@@ -140,17 +153,21 @@ app.use((err, req, res, next) => {
     res.status(statusCode).render('error.ejs', { err: { statusCode, message } });
 })
 
-const port = process.env.PORT || 8080;
+module.exports = { app, dbReady };
 
-mongoose.connect(dbUrl)
-    .then(() => {
-        console.log('Connected to DB');
-        app.listen(port, (err) => {
-            if (err) throw err;
-            console.log(`server listening on port ${port}`);
+// start the server only when run directly (`node app.js`), not when imported by tests
+if (require.main === module) {
+    const port = process.env.PORT || 8080;
+    dbReady
+        .then(() => {
+            console.log('Connected to DB');
+            app.listen(port, (err) => {
+                if (err) throw err;
+                console.log(`server listening on port ${port}`);
+            });
+        })
+        .catch(err => {
+            console.error('Could not connect to DB', err);
+            process.exit(1);
         });
-    })
-    .catch(err => {
-        console.error('Could not connect to DB', err);
-        process.exit(1);
-    });
+}

@@ -1,13 +1,16 @@
 {
   "engines": {
-    "node": "24.15.0"
+    "node": ">=24"
   },
   "name": "roomify",
   "version": "1.0.0",
   "description": "Roomify is a full-stack accommodation booking platform inspired by Airbnb.  \r This project is currently under development and focuses on building core full-stack features step by step.",
   "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "seed": "node init/index.js"
   },
   "repository": {
     "type": "git",
@@ -23,11 +26,9 @@
   "homepage": "https://github.com/sahitya1903/roomify#readme",
   "dependencies": {
     "@mapbox/mapbox-sdk": "^0.16.2",
-    "cloudinary": "^1.41.3",
+    "cloudinary": "^2.12.0",
     "connect-flash": "^0.1.1",
     "connect-mongo": "^6.0.0",
-    "dotenv": "^17.4.0",
-    "ejs": "^4.0.1",
     "ejs-mate": "^4.0.0",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.6",
@@ -35,10 +36,8 @@
     "helmet": "^9.0.0",
     "joi": "^18.0.2",
     "method-override": "^3.0.0",
-    "mongodb": "^7.2.0",
     "mongoose": "^9.1.5",
     "multer": "^2.1.1",
-    "multer-storage-cloudinary": "^4.0.0",
     "passport": "^0.7.0",
     "passport-local": "^1.0.0",
     "passport-local-mongoose": "^9.0.1"

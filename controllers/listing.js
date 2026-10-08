@@ -1,11 +1,12 @@
 const Listing=require('../models/listing');
-const { cloudinary }=require('../cloudConfig.js');
+const { uploadImage, deleteImage }=require('../cloudConfig.js');
 const mbxGeocoding = require('@mapbox/mapbox-sdk/services/geocoding');
 const mapToken=process.env.MAP_TOKEN;
-const geocodingClient = mbxGeocoding({ accessToken: mapToken });
+let geocodingClient;   //created on first use, so the app can start without a Mapbox token
 
 //returns GeoJSON point for a location, or undefined if Mapbox can't find it
 async function geocode(location){
+    geocodingClient ??= mbxGeocoding({ accessToken: mapToken });
     let response= await geocodingClient.forwardGeocode({
         query: location,
         limit: 1,
@@ -28,19 +29,15 @@ module.exports.createListing=async(req,res)=>{
         req.flash('error','Please upload an image for the listing.');
         return res.redirect('/listings/new');
     }
-    let url=req.file.path;
-    let filename=req.file.filename;
-
     const geometry=await geocode(req.body.listing.location);
     if(!geometry){
-        await cloudinary.uploader.destroy(filename);   //don't keep the orphaned upload
         req.flash('error','Could not find that location on the map. Please check it and try again.');
         return res.redirect('/listings/new');
     }
 
     const newListing=new Listing(req.body.listing);
     newListing.owner=req.user._id;
-    newListing.image={url,filename};
+    newListing.image=await uploadImage(req.file);
     newListing.geometry=geometry;
     await newListing.save();
 
@@ -99,17 +96,21 @@ module.exports.updateListing=async(req,res)=>{
     }
     Object.assign(listing,{title,description,price,location,country});
 
+    let oldImage;
     if(req.file){
-        listing.image={url:req.file.path, filename:req.file.filename};
+        oldImage={url:listing.image?.url, filename:listing.image?.filename};   //plain copy, not a live mongoose path
+        listing.image=await uploadImage(req.file);
     }
     await listing.save();
+    if(oldImage) await deleteImage(oldImage);   //remove the replaced image from Cloudinary
     req.flash('success','Listing Updated!');
     res.redirect(`/listings/${id}`);
 }
 
 module.exports.destroyListing=async(req,res)=>{
     const {id}=req.params;
-    await Listing.findByIdAndDelete(id);
+    const listing=await Listing.findByIdAndDelete(id);
+    if(listing) await deleteImage(listing.image);
     req.flash('success','Listing Deleted!');
     res.redirect('/listings');
 }

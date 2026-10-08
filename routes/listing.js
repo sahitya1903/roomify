@@ -3,12 +3,7 @@ const router=express.Router();
 const wrapAsync=require('../utils/wrapAsync.js');
 const {isLoggedIn, isOwner, validateListing}=require('../middleware.js');
 const listingController=require('../controllers/listing.js');
-const multer  = require('multer');
-const { storage }=require('../cloudConfig.js');
-const upload = multer({
-    storage,
-    limits: { fileSize: 5 * 1024 * 1024, files: 1 }, // 5 MB, one image
-});
+const { upload }=require('../cloudConfig.js');
 
 
 router.route('/')

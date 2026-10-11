@@ -19,7 +19,7 @@ A fully functional prototype is implemented and containerized for production dep
 - **Granular Permissions:** Authorization middleware ensures only listing owners can modify listings and only review authors can delete their reviews.
 
 ### 🖼️ Cloud-Based File Uploads
-- **Cloudinary Integration:** Images uploaded during listing creation/editing are stored in the cloud using **Multer** and **multer-storage-cloudinary**.
+- **Cloudinary Integration:** Images uploaded during listing creation/editing are stored in the cloud using **Multer** and the **Cloudinary** SDK. Images are uploaded only after a listing passes validation and geocoding, and replaced or deleted images are removed from Cloudinary.
 - **Dynamic Image Sizing:** Show pages retrieve the original image; the edit page dynamically requests optimized thumbnails (`w_300, h_200`) via Cloudinary transformation URLs.
 
 ### 🗺️ Geocoding & Interactive Maps
@@ -48,23 +48,24 @@ A fully functional prototype is implemented and containerized for production dep
 
 ### Containerization
 The app is fully containerized using a production-ready **Dockerfile**:
-- Uses the official `node` base image.
+- Uses the official `node:24-alpine` base image with `NODE_ENV=production`.
 - Installs only production dependencies (`npm ci --omit=dev`).
-- Exposes port `8080` and runs via `node app.js`.
+- Runs as the unprivileged `node` user.
+- Exposes port `8080`, runs via `node app.js`, and reports health from `/healthz`.
 
 ### GitHub Actions — Automated CI/CD Pipeline
-A **GitHub Actions** workflow (`.github/workflows/docker-publish.yml`) automates the build and publish process:
+A **GitHub Actions** workflow (`.github/workflows/docker-publish.yml`) tests the app, then builds and publishes the image:
 
 | Trigger | Behaviour |
 |---|---|
 | Push to `main` | Builds and pushes image tagged `latest` to Docker Hub |
-| Pull Request | Builds only (no push) for validation |
+| Pull Request | Tests and builds only (no Docker Hub login, no push) |
 | Any branch push | Builds and pushes image tagged with the branch name |
 
 **Pipeline steps:**
-1. Checkout source code
-2. Extract Docker image metadata (tags, labels, annotations)
-3. Log in to Docker Hub using repository secrets
+1. **Test job:** install dependencies, run ESLint, run the test suite, and fail on high-severity `npm audit` findings
+2. **Build job** (only if tests pass): extract Docker image metadata (tags, labels, annotations)
+3. Log in to Docker Hub using repository secrets (skipped for pull requests)
 4. Set up Docker Buildx for multi-platform builds
 5. Build and push the image with SBOM and provenance attestations
 
@@ -90,16 +91,18 @@ docker run -p 8080:8080 \
 
 | Layer | Technology |
 |---|---|
-| **Runtime** | Node.js v24.15.0 |
-| **Backend Framework** | Express v5.2.1 |
-| **Database** | MongoDB Atlas + Mongoose v9.1.5 |
-| **Templating** | EJS v4.0.1 + EJS-Mate v4.0.0 |
-| **Validation** | Joi v18.0.2 |
-| **File Uploads** | Multer v2.1.1 + multer-storage-cloudinary |
+| **Runtime** | Node.js v24+ |
+| **Backend Framework** | Express v5 |
+| **Database** | MongoDB Atlas + Mongoose v9 |
+| **Templating** | EJS + EJS-Mate v4 |
+| **Validation** | Joi v18 |
+| **File Uploads** | Multer v2 (memory storage) + Cloudinary SDK v2 |
 | **Cloud Storage** | Cloudinary |
 | **Maps** | Mapbox SDK + Mapbox GL JS |
 | **Auth** | Passport.js (passport-local + passport-local-mongoose) |
 | **Sessions** | express-session + connect-mongo |
+| **Security** | Helmet (CSP), CSRF tokens, express-rate-limit |
+| **Testing** | node:test + mongodb-memory-server, ESLint |
 | **Containerization** | Docker |
 | **CI/CD** | GitHub Actions → Docker Hub |
 
@@ -109,7 +112,8 @@ roomify/
 ├── app.js                  # Express app entry point
 ├── middleware.js           # Auth & ownership middleware
 ├── schema.js               # Joi validation schemas
-├── cloudConfig.js          # Cloudinary configuration
+├── cloudConfig.js          # Cloudinary + Multer upload configuration
+├── eslint.config.js        # Lint rules
 ├── Dockerfile              # Production container definition
 ├── .github/
 │   └── workflows/
@@ -129,6 +133,7 @@ roomify/
 ├── views/                  # EJS templates (listings, users, layouts, includes)
 ├── public/                 # Static CSS & client-side JS (Mapbox initializer)
 ├── init/                   # DB seed script & sample data
+├── test/                   # End-to-end tests (in-memory MongoDB)
 └── utils/                  # ExpressError wrapper & wrapAsync helper
 ```
 
@@ -137,7 +142,7 @@ roomify/
 ## 🚀 Getting Started (Local Development)
 
 ### 📋 Prerequisites
-- **Node.js** v24.15.0 or later
+- **Node.js** v24 or later
 - A **MongoDB Atlas** URI or local MongoDB installation
 - Cloudinary account credentials
 - Mapbox access token
@@ -166,19 +171,27 @@ roomify/
    PORT=8080                    # port to listen on (default 8080)
    DNS_SERVERS=1.1.1.1,8.8.8.8  # custom DNS, if your network can't resolve mongodb+srv:// URLs
    TRUST_PROXY=1                # set when running behind a reverse proxy / load balancer that handles HTTPS
+   CLOUD_FOLDER=roomify_DEV     # Cloudinary folder for uploads (default roomify_DEV)
    ```
 
 ### 🗃️ Database Initialization (Optional)
-Populate the database with sample listings:
+Populate the database with sample listings (this deletes existing listings):
 ```bash
-node init/index.js
+npm run seed
 ```
+Set `SEED_OWNER_ID=<user _id>` to make an existing user the owner of the sample listings.
 
 ### ⚡ Run the Application
 ```bash
-node app.js
+npm start        # or `npm run dev` to restart on file changes
 ```
 The app will be running at [http://localhost:8080](http://localhost:8080).
+
+### 🧪 Tests & Linting
+```bash
+npm test         # end-to-end tests against an in-memory MongoDB (no .env needed)
+npm run lint
+```
 
 ---
 
@@ -197,7 +210,7 @@ The current SSR (Server-Side Rendered) EJS frontend will be migrated to a **Reac
 - [ ] **Booking Flow:** Reservation calendar with check-in/check-out validation and Stripe/Razorpay payment gateway integration.
 - [ ] **Host Dashboard:** A private portal for hosts to track listing performance, view bookings, and manage reservations.
 - [ ] **Advanced Filtering & Search:** Real database query filters based on selected categories and geolocation search.
-- [ ] **Testing:** Jest/Supertest + React Testing Library for automated frontend and backend tests.
+- [ ] **Frontend Testing:** React Testing Library once the React frontend lands (backend end-to-end tests already exist).
 
 ---
 

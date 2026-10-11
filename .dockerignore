@@ -4,3 +4,10 @@ node_modules
 .git
 *.log
 npm-debug.log*
+
+# not needed in the image
+.github
+test
+eslint.config.js
+Dockerfile
+.dockerignore

@@ -3,27 +3,35 @@ const { rateLimit } = require('express-rate-limit');
 const Listing = require("./models/listing");
 const Review = require("./models/review");
 const ExpressError=require('./utils/ExpressError.js');
-const {listingSchema,reviewSchema}=require('./schema.js');
+const {listingSchema,reviewSchema,signupSchema}=require('./schema.js');
+
+// On invalid input: show the problem and send the user back to their form,
+// keeping what they typed (req.session.formData is shown once, see app.js).
+function validate(schema,getRedirectUrl,getFormData=req=>req.body){
+    return (req,res,next)=>{
+        const {error,value}=schema.validate(req.body);
+        if(error){
+            req.flash('error',error.details.map(el=>el.message).join(', '));
+            req.session.formData=getFormData(req);
+            return res.redirect(getRedirectUrl(req));
+        }
+        req.body=value;   //trimmed, converted values
+        next();
+    };
+}
 
 //Listing Schema Validation Middleware
-module.exports.validateListing=(req,res,next)=>{
-    let {error}=listingSchema.validate(req.body);
-    if(error){
-        let errMsg=error.details.map(el=>el.message).join(',');
-        throw new ExpressError(400,errMsg);
-    }
-    next();
-}
+module.exports.validateListing=validate(listingSchema,
+    req=>req.params.id ? `/listings/${req.params.id}/edit` : '/listings/new');
 
 //Review Schema Validation Middleware
-module.exports.validateReview=(req,res,next)=>{
-    let {error}=reviewSchema.validate(req.body);
-    if(error){
-        let errMsg=error.details.map(el=>el.message).join(',');
-        throw new ExpressError(400,errMsg);
-    }
-    next();
-}
+module.exports.validateReview=validate(reviewSchema,
+    req=>`/listings/${req.params.id}`);
+
+//Signup Validation Middleware (never keep the password)
+module.exports.validateSignup=validate(signupSchema,
+    ()=>'/signup',
+    req=>({username:req.body.username, email:req.body.email}));
 
 module.exports.isLoggedIn=(req,res,next)=>{
     //save redirect url when user is not logged in

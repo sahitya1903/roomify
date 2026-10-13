@@ -5,19 +5,30 @@ module.exports.renderSignupForm=(req,res)=>{
 }
 
 module.exports.signup=async(req,res,next)=>{
+    let {username,email,password}=req.body;
+    email=email.toLowerCase();
+    const signupFailed=(message)=>{
+        req.flash('error',message);
+        req.session.formData={username,email};   //refill the form, never the password
+        res.redirect('/signup');
+    };
+
+    if(await User.exists({email})){
+        return signupFailed('An account with that email already exists.');
+    }
+    let registeredUser;
     try{
-        let {username,email,password}=req.body;
-        const newUser=new User({email,username});
-        const registeredUser=await User.register(newUser,password);
-        req.login(registeredUser,(err)=>{       //automatic login after signup
-            if(err) return next(err);
-            req.flash('success','Welcome to Roomify');
-            res.redirect('/listings');
-        })
+        registeredUser=await User.register(new User({email,username}),password);
     }catch(err){
-        req.flash('error',err.message);
-        res.redirect('/signup')
-    }  
+        if(err.name==='UserExistsError') return signupFailed('That username is already taken.');
+        if(err.code===11000) return signupFailed('An account with that email already exists.');
+        throw err;   //anything else is a real error -> error page
+    }
+    req.login(registeredUser,(err)=>{       //automatic login after signup
+        if(err) return next(err);
+        req.flash('success','Welcome to Roomify');
+        res.redirect('/listings');
+    })
 }
 
 module.exports.renderLoginForm=(req,res)=>{

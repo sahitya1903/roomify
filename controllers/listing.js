@@ -1,23 +1,83 @@
 const Listing=require('../models/listing');
+const Review=require('../models/review');
+const categories=require('../utils/categories');
 const { uploadImage, deleteImage }=require('../cloudConfig.js');
 const mbxGeocoding = require('@mapbox/mapbox-sdk/services/geocoding');
 const mapToken=process.env.MAP_TOKEN;
 let geocodingClient;   //created on first use, so the app can start without a Mapbox token
 
-//returns GeoJSON point for a location, or undefined if Mapbox can't find it
-async function geocode(location){
+const PAGE_SIZE=12;
+
+//returns GeoJSON point for a place, or undefined if Mapbox can't find it
+async function geocode(location,country){
     geocodingClient ??= mbxGeocoding({ accessToken: mapToken });
     let response= await geocodingClient.forwardGeocode({
-        query: location,
+        query: [location,country].filter(Boolean).join(', '),
         limit: 1,
         })
         .send();
     return response.body.features[0]?.geometry;
 }
 
+//make user input safe to use inside a regular expression
+function escapeRegex(text){
+    return text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+}
+
+//average rating (1 decimal) and count for a list of reviews
+function ratingStats(reviews){
+    const count=reviews.length;
+    const average=count ? Math.round(reviews.reduce((sum,r)=>sum+r.rating,0)/count*10)/10 : 0;
+    return {count,average};
+}
+
 module.exports.index=async(req,res)=>{
-    const allListings=await Listing.find({});
-    res.render('./listings/index.ejs',{allListings});
+    //read and sanitise the filters from the query string
+    const q=typeof req.query.q==='string' ? req.query.q.trim().slice(0,100) : '';
+    const category=categories.some(c=>c.slug===req.query.category) ? req.query.category : '';
+    const sort=req.query.sort==='trending' ? 'trending' : '';
+    const page=Math.max(1, Number.parseInt(req.query.page,10) || 1);
+
+    const match={};
+    if(q){
+        const pattern=new RegExp(escapeRegex(q),'i');
+        match.$or=[{title:pattern},{location:pattern},{country:pattern}];
+    }
+    if(category) match.category=category;
+
+    //one query: filter, add rating stats, sort, and return one page plus the total count
+    const [result]=await Listing.aggregate([
+        {$match: match},
+        {$lookup: {from: Review.collection.name, localField: 'reviews', foreignField: '_id', as: 'reviewDocs',
+            pipeline: [{$project: {rating: 1}}]}},
+        {$addFields: {
+            reviewCount: {$size: '$reviewDocs'},
+            avgRating: {$ifNull: [{$round: [{$avg: '$reviewDocs.rating'}, 1]}, 0]},
+        }},
+        {$project: {reviewDocs: 0, reviews: 0}},
+        {$sort: sort==='trending' ? {avgRating: -1, reviewCount: -1, _id: 1} : {_id: 1}},
+        {$facet: {
+            listings: [{$skip: (page-1)*PAGE_SIZE}, {$limit: PAGE_SIZE}],
+            total: [{$count: 'count'}],
+        }},
+    ]);
+    const total=result.total[0]?.count || 0;
+    const totalPages=Math.max(1, Math.ceil(total/PAGE_SIZE));
+
+    //builds /listings?... links that keep the current filters
+    const current={q, category, sort};
+    const listingsUrl=(changes={})=>{
+        const params=new URLSearchParams();
+        for(const [key,value] of Object.entries({...current, page: undefined, ...changes})){
+            if(value) params.set(key,value);
+        }
+        const query=params.toString();
+        return query ? `/listings?${query}` : '/listings';
+    };
+
+    res.render('./listings/index.ejs',{
+        allListings: result.listings, q, category, sort, page, totalPages, total, listingsUrl,
+    });
 }
 
 module.exports.renderNewForm=(req,res)=>{
@@ -27,11 +87,14 @@ module.exports.renderNewForm=(req,res)=>{
 module.exports.createListing=async(req,res)=>{
     if(!req.file){
         req.flash('error','Please upload an image for the listing.');
+        req.session.formData=req.body;
         return res.redirect('/listings/new');
     }
-    const geometry=await geocode(req.body.listing.location);
+    const {location,country}=req.body.listing;
+    const geometry=await geocode(location,country);
     if(!geometry){
         req.flash('error','Could not find that location on the map. Please check it and try again.');
+        req.session.formData=req.body;
         return res.redirect('/listings/new');
     }
 
@@ -42,7 +105,7 @@ module.exports.createListing=async(req,res)=>{
     await newListing.save();
 
     req.flash('success','New Listing Created!');
-    res.redirect('/listings');
+    res.redirect(`/listings/${newListing._id}`);
 }
 
 module.exports.showListing=async(req,res)=>{
@@ -61,7 +124,15 @@ module.exports.showListing=async(req,res)=>{
         title: listing.title,
         coordinates: listing.geometry?.coordinates,
     }).replace(/</g,'\\u003c');
-    res.render('./listings/show.ejs',{listing, mapData});
+
+    //can the current user leave a review?
+    const user=res.locals.currUser;
+    const isOwner=!!(user && listing.owner && listing.owner._id.equals(user._id));
+    const hasReviewed=!!(user && listing.reviews.some(r=>r.author && r.author._id.equals(user._id)));
+
+    res.render('./listings/show.ejs',{
+        listing, mapData, isOwner, hasReviewed, rating: ratingStats(listing.reviews),
+    });
 }
 
 module.exports.renderEditForm=async(req,res)=>{
@@ -85,16 +156,17 @@ module.exports.updateListing=async(req,res)=>{
         return res.redirect('/listings');
     }
 
-    const {title,description,price,location,country}=req.body.listing;
-    if(location!==listing.location){
-        const geometry=await geocode(location);
+    const {title,description,price,location,country,category}=req.body.listing;
+    if(location!==listing.location || country!==listing.country){
+        const geometry=await geocode(location,country);
         if(!geometry){
             req.flash('error','Could not find that location on the map. Please check it and try again.');
+            req.session.formData=req.body;
             return res.redirect(`/listings/${id}/edit`);
         }
         listing.geometry=geometry;
     }
-    Object.assign(listing,{title,description,price,location,country});
+    Object.assign(listing,{title,description,price,location,country,category});
 
     let oldImage;
     if(req.file){

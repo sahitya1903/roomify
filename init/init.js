@@ -9,6 +9,7 @@ const sampleListings = [
     price: 1500,
     location: "Malibu",
     country: "United States",
+    category: "beaches",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -26,6 +27,7 @@ const sampleListings = [
     price: 1200,
     location: "New York City",
     country: "United States",
+    category: "iconic-cities",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -43,6 +45,7 @@ const sampleListings = [
     price: 1000,
     location: "Aspen",
     country: "United States",
+    category: "hill-stations",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -60,6 +63,7 @@ const sampleListings = [
     price: 2500,
     location: "Florence",
     country: "Italy",
+    category: "iconic-cities",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -77,6 +81,7 @@ const sampleListings = [
     price: 800,
     location: "Portland",
     country: "United States",
+    category: "camping",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -94,6 +99,7 @@ const sampleListings = [
     price: 2000,
     location: "Cancun",
     country: "Mexico",
+    category: "beaches",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -111,6 +117,7 @@ const sampleListings = [
     price: 900,
     location: "Lake Tahoe",
     country: "United States",
+    category: "camping",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -128,6 +135,7 @@ const sampleListings = [
     price: 3500,
     location: "Los Angeles",
     country: "United States",
+    category: "iconic-cities",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -145,6 +153,7 @@ const sampleListings = [
     price: 3000,
     location: "Verbier",
     country: "Switzerland",
+    category: "arctic",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -162,6 +171,7 @@ const sampleListings = [
     price: 4000,
     location: "Serengeti National Park",
     country: "Tanzania",
+    category: "camping",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -179,6 +189,7 @@ const sampleListings = [
     price: 1800,
     location: "Amsterdam",
     country: "Netherlands",
+    category: "iconic-cities",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -196,6 +207,7 @@ const sampleListings = [
     price: 10000,
     location: "Fiji",
     country: "Fiji",
+    category: "islands",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -213,6 +225,7 @@ const sampleListings = [
     price: 1200,
     location: "Cotswolds",
     country: "United Kingdom",
+    category: "farms",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -230,6 +243,7 @@ const sampleListings = [
     price: 2200,
     location: "Boston",
     country: "United States",
+    category: "rooms",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -247,6 +261,7 @@ const sampleListings = [
     price: 1800,
     location: "Bali",
     country: "Indonesia",
+    category: "beaches",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -264,6 +279,7 @@ const sampleListings = [
     price: 1500,
     location: "Banff",
     country: "Canada",
+    category: "hill-stations",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -281,6 +297,7 @@ const sampleListings = [
     price: 1600,
     location: "Miami",
     country: "United States",
+    category: "rooms",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -298,6 +315,7 @@ const sampleListings = [
     price: 3000,
     location: "Phuket",
     country: "Thailand",
+    category: "pools",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -315,6 +333,7 @@ const sampleListings = [
     price: 4000,
     location: "Scottish Highlands",
     country: "United Kingdom",
+    category: "forts",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -332,6 +351,7 @@ const sampleListings = [
     price: 5000,
     location: "Dubai",
     country: "United Arab Emirates",
+    category: "domes",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -349,6 +369,7 @@ const sampleListings = [
     price: 1100,
     location: "Montana",
     country: "United States",
+    category: "hill-stations",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -366,6 +387,7 @@ const sampleListings = [
     price: 2500,
     location: "Mykonos",
     country: "Greece",
+    category: "islands",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -383,6 +405,7 @@ const sampleListings = [
     price: 750,
     location: "Costa Rica",
     country: "Costa Rica",
+    category: "camping",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -400,6 +423,7 @@ const sampleListings = [
     price: 1600,
     location: "Charleston",
     country: "United States",
+    category: "rooms",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -417,6 +441,7 @@ const sampleListings = [
     price: 2000,
     location: "Tokyo",
     country: "Japan",
+    category: "iconic-cities",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -434,6 +459,7 @@ const sampleListings = [
     price: 1200,
     location: "New Hampshire",
     country: "United States",
+    category: "farms",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -451,6 +477,7 @@ const sampleListings = [
     price: 6000,
     location: "Maldives",
     country: "Maldives",
+    category: "islands",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -468,6 +495,7 @@ const sampleListings = [
     price: 4000,
     location: "Aspen",
     country: "United States",
+    category: "arctic",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -485,6 +513,7 @@ const sampleListings = [
     price: 1800,
     location: "Costa Rica",
     country: "Costa Rica",
+    category: "beaches",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {
@@ -502,6 +531,7 @@ const sampleListings = [
     price: 3500,
     location: "Santorini",
     country: "Greece",
+    category: "pools",
     reviews: [],
     owner: "69fc2416547891b7aebf0880",
     geometry: {

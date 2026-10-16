@@ -1,4 +1,5 @@
 const Joi=require('joi');
+const categories=require('./utils/categories');
 
 // show messages like "Title is required" instead of '"listing.title" is required'
 const options={ errors:{ wrap:{ label:false } } };
@@ -9,6 +10,8 @@ module.exports.listingSchema=Joi.object({
         description: Joi.string().trim().max(2000).required().label('Description'),
         location: Joi.string().trim().max(100).required().label('Location'),
         country: Joi.string().trim().max(100).required().label('Country'),
+        category: Joi.string().valid(...categories.map(c=>c.slug)).required().label('Category')
+            .messages({ 'any.only': 'Please choose a category', 'any.required': 'Please choose a category' }),
         price: Joi.number().min(0).max(10000000).required().label('Price'),
     }).required()
 }).required().prefs(options);

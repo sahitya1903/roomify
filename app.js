@@ -50,6 +50,10 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.engine('ejs', ejsMate);
 
+// helpers available in every view
+Object.assign(app.locals, require('./utils/pricing.js'));
+app.locals.categories = require('./utils/categories.js');
+
 app.use(helmet({
     contentSecurityPolicy: {
         directives: {

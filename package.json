@@ -11,7 +11,8 @@
     "start": "node app.js",
     "dev": "node --watch app.js",
     "lint": "eslint .",
-    "seed": "node init/index.js"
+    "seed": "node init/index.js",
+    "add-categories": "node init/add-categories.js"
   },
   "repository": {
     "type": "git",

@@ -18,14 +18,17 @@
   })
 })();
 
-// "Display total after taxes" switch on the listings page
+// "Display total after taxes" switch on the listings page (remembered across pages)
 (() => {
   const taxSwitch = document.getElementById('flexSwitchCheckDefault')
   if (!taxSwitch) return
 
-  taxSwitch.addEventListener('click', () => {
-    for (const info of document.getElementsByClassName('tax-info')) {
-      info.style.display = info.style.display != 'inline' ? 'inline' : 'none'
-    }
+  const apply = (show) => document.body.classList.toggle('show-tax', show)
+  taxSwitch.checked = localStorage.getItem('showTax') === 'true'
+  apply(taxSwitch.checked)
+
+  taxSwitch.addEventListener('change', () => {
+    apply(taxSwitch.checked)
+    localStorage.setItem('showTax', taxSwitch.checked)
   })
-})()
+})();

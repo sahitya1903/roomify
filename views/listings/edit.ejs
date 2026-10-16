@@ -1,58 +1,74 @@
 <% layout("/layouts/boilerplate") %>
+<%# after a failed save, show what the user typed instead of the saved values %>
+<% const f = (typeof formData !== 'undefined' && formData && formData.listing) || listing; %>
 <body>
     <div class="row">
         <div class="col-8 offset-2">
             <h3>Edit listing</h3>
             <h5>Listing ID: <%= listing._id %></h5>
-            <form method="post" 
+            <form method="post"
             action="/listings/<%= listing._id %>?_method=PUT&_csrf=<%= csrfToken %>"
             novalidate
             class="needs-validation"
             enctype="multipart/form-data">
                 <div class="mb-3">
                     <label for="title" class="form-label">Title</label>
-                    <input id="title" name="listing[title]" value="<%= listing.title %>" type="text" class="form-control" required>
+                    <input id="title" name="listing[title]" value="<%= f.title %>" type="text" class="form-control" required>
                     <div class="invalid-feedback">Enter title</div>
                 </div>
 
                 <div class="mb-3">
                     <label for="description" class="form-label">Description</label>
-                    <textarea name="listing[description]" id="description" class="form-control" required><%= listing.description %></textarea>
+                    <textarea name="listing[description]" id="description" class="form-control" required><%= f.description %></textarea>
                     <div class="invalid-feedback">Enter short description</div>
                 </div>
 
                 <div class="mb-3">
                     Original Listing Image <br>
-                    <img src="<%= originalImageUrl %>">
+                    <img src="<%= originalImageUrl %>" alt="current listing image">
                 </div>
 
                 <div class="mb-3">
                     <label for="image" class="form-label">Upload New Image</label>
-                    <input name="listing[image]" id="image" type="file" class="form-control">
+                    <input name="listing[image]" id="image" type="file" accept="image/png,image/jpeg" class="form-control">
+                    <div class="form-text">Optional. PNG or JPG, up to 5 MB.</div>
                 </div>
 
                 <div class="row">
                     <div class="mb-3 col-4">
-                        <label for="price" class="form-label">Price</label>
-                        <input name="listing[price]" id="price" value="<%= listing.price %>" type="number" class="form-control" required>
+                        <label for="price" class="form-label">Price per night (&#8377;)</label>
+                        <input name="listing[price]" id="price" value="<%= f.price %>" type="number" min="0" step="1" class="form-control" required>
                         <div class="invalid-feedback">Enter price</div>
                     </div>
 
                     <div class="mb-3 col-md-8">
                         <label for="location" class="form-label">Location</label>
-                        <input name="listing[location]" id="location" value="<%= listing.location %>" type="text" class="form-control" required>
+                        <input name="listing[location]" id="location" value="<%= f.location %>" type="text" class="form-control" required>
                         <div class="invalid-feedback">Enter Location</div>
                     </div>
                 </div>
 
-                <div class="mb-3">
-                    <label for="country" class="form-label">Country</label>
-                    <input name="listing[country]" id="country" value="<%= listing.country %>" type="text" class="form-control" required>
-                    <div class="invalid-feedback">Enter Country</div>
+                <div class="row">
+                    <div class="mb-3 col-md-6">
+                        <label for="country" class="form-label">Country</label>
+                        <input name="listing[country]" id="country" value="<%= f.country %>" type="text" class="form-control" required>
+                        <div class="invalid-feedback">Enter Country</div>
+                    </div>
+
+                    <div class="mb-3 col-md-6">
+                        <label for="category" class="form-label">Category</label>
+                        <select name="listing[category]" id="category" class="form-select" required>
+                            <option value="" <%= f.category ? '' : 'selected' %> disabled>Choose a category</option>
+                            <% for (const c of categories) { %>
+                                <option value="<%= c.slug %>" <%= f.category === c.slug ? 'selected' : '' %>><%= c.label %></option>
+                            <% } %>
+                        </select>
+                        <div class="invalid-feedback">Choose a category</div>
+                    </div>
                 </div>
 
                 <button class="btn btn-dark edit-btn">Edit</button>
-            
+
             </form>
         </div>
     </div>

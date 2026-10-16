@@ -1,4 +1,5 @@
 <% layout("/layouts/boilerplate") %>
+<% const f = (typeof formData !== 'undefined' && formData && formData.listing) || {}; %>
 <body>
     <div class="row mt-3">
         <div class="col-8 offset-2">
@@ -6,44 +7,59 @@
             <form method="post" action="/listings?_csrf=<%= csrfToken %>" novalidate class="needs-validation" enctype="multipart/form-data">
                 <div class="mb-3">
                     <label for="title" class="form-label">Title</label>
-                    <input name="listing[title]" id="title" placeholder="Enter title" type="text" class="form-control" required>
+                    <input name="listing[title]" id="title" placeholder="Enter title" type="text" class="form-control" value="<%= f.title || '' %>" required>
                     <div class="invalid-feedback">Enter title</div>
                 </div>
 
                 <div class="mb-3">
                     <label for="description" class="form-label">Description</label>
-                    <textarea name="listing[description]" id="description" placeholder="Enter description" class="form-control" required></textarea>
+                    <textarea name="listing[description]" id="description" placeholder="Enter description" class="form-control" required><%= f.description || '' %></textarea>
                     <div class="invalid-feedback">Enter short description</div>
                 </div>
 
                 <div class="mb-3">
                     <label for="image" class="form-label">Upload Listing Image</label>
-                    <input name="listing[image]" id="image" placeholder="Enter image link/URL" type="file" class="form-control">
+                    <input name="listing[image]" id="image" type="file" accept="image/png,image/jpeg" class="form-control" required>
+                    <div class="form-text">PNG or JPG, up to 5 MB.</div>
+                    <div class="invalid-feedback">Choose an image</div>
                 </div>
 
                 <div class="row">
                     <div class="mb-3 col-4">
-                        <label for="price" class="form-label">Price</label>
-                        <input name="listing[price]" id="price" placeholder="Enter price" class="form-control" required>
+                        <label for="price" class="form-label">Price per night (&#8377;)</label>
+                        <input name="listing[price]" id="price" placeholder="Enter price" type="number" min="0" step="1" class="form-control" value="<%= f.price || '' %>" required>
                         <div class="invalid-feedback">Please enter a valid price!</div>
                     </div>
 
                     <div class="mb-3 col-md-8">
-                        <label for="listing[price]" class="form-label">Location</label>
-                        <input name="listing[location]" id="location" placeholder="Enter location" type="text" class="form-control" required>
+                        <label for="location" class="form-label">Location</label>
+                        <input name="listing[location]" id="location" placeholder="Enter location" type="text" class="form-control" value="<%= f.location || '' %>" required>
                         <div class="invalid-feedback">Enter location</div>
                     </div>
                 </div>
 
-                <div class="mb-3">
-                    <label for="country" class="form-label">Country</label>
-                    <input name="listing[country]" id="country" placeholder="Enter country" type="text" class="form-control" required>
-                    <div class="invalid-feedback">Enter country</div>
+                <div class="row">
+                    <div class="mb-3 col-md-6">
+                        <label for="country" class="form-label">Country</label>
+                        <input name="listing[country]" id="country" placeholder="Enter country" type="text" class="form-control" value="<%= f.country || '' %>" required>
+                        <div class="invalid-feedback">Enter country</div>
+                    </div>
+
+                    <div class="mb-3 col-md-6">
+                        <label for="category" class="form-label">Category</label>
+                        <select name="listing[category]" id="category" class="form-select" required>
+                            <option value="" <%= f.category ? '' : 'selected' %> disabled>Choose a category</option>
+                            <% for (const c of categories) { %>
+                                <option value="<%= c.slug %>" <%= f.category === c.slug ? 'selected' : '' %>><%= c.label %></option>
+                            <% } %>
+                        </select>
+                        <div class="invalid-feedback">Choose a category</div>
+                    </div>
                 </div>
 
                 <button class="btn btn-dark add-btn mt-3">Add</button>
                 <br><br>
             </form>
         </div>
-    </div>    
+    </div>
 </body>

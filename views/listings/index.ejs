@@ -2,65 +2,20 @@
 <body>
 
     <div id="filters">
-        <div class="filter">
+        <%# clicking the active filter again clears it %>
+        <a href="<%= listingsUrl({sort: sort === 'trending' ? '' : 'trending'}) %>"
+            class="filter <%= sort === 'trending' ? 'active' : '' %>">
             <div><i class="fa-solid fa-fire"></i></div>
             <p>Trending</p>
-        </div>
-    
-        <div class="filter">
-            <div><i class="fa-solid fa-bed"></i></div>
-            <p>Rooms</p>
-        </div>
+        </a>
 
-        <div class="filter">
-            <div><i class="fa-solid fa-city"></i></div>
-            <p>Iconic Cities</p>
-        </div>
-
-        <div class="filter">
-            <div><i class="fa-solid fa-mountain-city"></i></div>
-            <p>Hill Stations</p>
-        </div>
-
-        <div class="filter">
-            <div><i class="fa-brands fa-fort-awesome"></i></div>
-            <p>Forts</p>
-        </div>
-
-        <div class="filter">
-            <div><i class="fa-solid fa-person-swimming"></i></div>
-            <p>Pools</p>
-        </div>
-
-        <div class="filter">
-            <div><i class="fa-solid fa-campground"></i></div>
-            <p>Camping</p>
-        </div>
-
-        <div class="filter">
-            <div><i class="fa-solid fa-seedling"></i></div>
-            <p>Farms</p>
-        </div>
-
-        <div class="filter">
-            <div><i class="fa-regular fa-snowflake"></i></div>
-            <p>Arctic</p>
-        </div>
-
-        <div class="filter">
-            <div><i class="fa-solid fa-sailboat"></i></div>
-            <p>Islands</p>
-        </div>
-
-        <div class="filter">
-            <div><i class="fa-solid fa-umbrella-beach"></i></div>
-            <p>Beaches</p>
-        </div>
-
-        <div class="filter">
-            <div><i class="fa-solid fa-landmark-dome"></i></div>
-            <p>Domes</p>
-        </div>
+        <% for (const c of categories) { %>
+            <a href="<%= listingsUrl({category: category === c.slug ? '' : c.slug}) %>"
+                class="filter <%= category === c.slug ? 'active' : '' %>">
+                <div><i class="<%= c.icon %>"></i></div>
+                <p><%= c.label %></p>
+            </a>
+        <% } %>
 
         <div class="tax-toggle">
             <div class="form-check form-check-reverse form-switch">
@@ -70,21 +25,67 @@
         </div>
     </div>
 
+    <% if (q || category || sort) { %>
+        <div class="results-summary">
+            <%= total %> <%= total === 1 ? 'stay' : 'stays' %>
+            <% if (q) { %> matching "<b><%= q %></b>"<% } %>
+            <% if (category) { %> in <b><%= categories.find(c => c.slug === category).label %></b><% } %>
+            <% if (sort === 'trending') { %>, top rated first<% } %>
+            &middot; <a href="/listings">Clear filters</a>
+        </div>
+    <% } %>
+
+    <% if (allListings.length === 0) { %>
+        <p class="no-results">No stays found. Try a different search or filter.</p>
+    <% } %>
+
     <div class="row row-cols-lg-3 row-cols-md-2 row-cols-sm-1">
         <% for(let listing of allListings){ %>
             <a href="/listings/<%= listing._id %>" class="listing-link">
                 <div class="card col listing-card" style="width: 20rem;">
-                    <img src="<%= listing.image.url %>" class="card-img-top" alt="listing-image" style="height: 15rem;">
+                    <img src="<%= listing.image && listing.image.url %>" class="card-img-top" alt="listing-image" style="height: 15rem;">
                     <div class="card-img-overlay"></div>
                     <div class="card-body">
-                        <h5 class="card-title"><b><%= listing.title %></b></h5>
-                        <h6 class="card-text">&#8377;<%= listing.price %>/night &nbsp;
-                            <i class="tax-info">+18% GST</i></h6>
+                        <h5 class="card-title d-flex justify-content-between">
+                            <b><%= listing.title %></b>
+                            <% if (listing.reviewCount > 0) { %>
+                                <span class="card-rating" title="<%= listing.reviewCount %> review<%= listing.reviewCount === 1 ? '' : 's' %>">
+                                    <i class="fa-solid fa-star"></i> <%= listing.avgRating.toFixed(1) %>
+                                    <span class="text-muted">(<%= listing.reviewCount %>)</span>
+                                </span>
+                            <% } else { %>
+                                <span class="card-rating text-muted">New</span>
+                            <% } %>
+                        </h5>
+                        <h6 class="card-text">
+                            <span class="price-base">&#8377;<%= formatPrice(listing.price) %>/night</span>
+                            <span class="price-with-tax">&#8377;<%= formatPrice(priceWithTax(listing.price)) %>/night
+                                <i>incl. <%= GST_RATE * 100 %>% GST</i></span>
+                        </h6>
                         <p class="card-text"><%= listing.location %>, <%= listing.country %></p>
                     </div>
                 </div>
             </a>
         <% } %>
     </div>
+
+    <% if (totalPages > 1) { %>
+        <nav aria-label="Listings pages">
+            <ul class="pagination justify-content-center">
+                <li class="page-item <%= page <= 1 ? 'disabled' : '' %>">
+                    <a class="page-link" href="<%= listingsUrl({page: page - 1}) %>">Previous</a>
+                </li>
+                <% for (let n = 1; n <= totalPages; n++) { %>
+                    <li class="page-item <%= n === page ? 'active' : '' %>">
+                        <a class="page-link" href="<%= listingsUrl({page: n}) %>"
+                            <%- n === page ? 'aria-current="page"' : '' %>><%= n %></a>
+                    </li>
+                <% } %>
+                <li class="page-item <%= page >= totalPages ? 'disabled' : '' %>">
+                    <a class="page-link" href="<%= listingsUrl({page: page + 1}) %>">Next</a>
+                </li>
+            </ul>
+        </nav>
+    <% } %>
 
 </body>

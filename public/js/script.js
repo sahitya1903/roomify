@@ -32,3 +32,19 @@
     localStorage.setItem('showTax', taxSwitch.checked)
   })
 })();
+
+
+// Review form: a star rating must be chosen before submitting
+(() => {
+  const form = document.getElementById('review-form')
+  if (!form) return
+
+  const feedback = document.getElementById('rating-feedback')
+  form.addEventListener('submit', event => {
+    const chosen = form.querySelector('input[name="review[rating]"]:checked')
+    const missing = !chosen || chosen.value === ''
+    feedback.classList.toggle('d-block', missing)
+    if (missing) event.preventDefault()
+  })
+  form.addEventListener('change', () => feedback.classList.remove('d-block'))
+})();

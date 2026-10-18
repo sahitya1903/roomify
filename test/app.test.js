@@ -1,10 +1,11 @@
 // End-to-end tests: real Express app + in-memory MongoDB.
-// Cloudinary and Mapbox are not called (no listing is created successfully).
+// Cloudinary and Mapbox are never called: listings are inserted directly, and
+// edits keep the same location and image.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
-let mongod, server, baseUrl, mongoose, Listing;
+let mongod, server, baseUrl, mongoose, Listing, Review, User;
 
 before(async () => {
     mongod = await MongoMemoryServer.create();
@@ -12,11 +13,15 @@ before(async () => {
     process.env.ATLASDB_URL = mongod.getUri('roomify');
     process.env.SECRET = 'test-secret';
     process.env.DNS_SERVERS = '';
+    process.env.TRUST_PROXY = '1'; // lets each test client have its own IP (separate rate-limit buckets)
 
     const { app, dbReady } = require('../app.js');
     mongoose = require('mongoose');
     Listing = require('../models/listing.js');
+    Review = require('../models/review.js');
+    User = require('../models/user.js');
     await dbReady;
+    await User.init(); // build the unique email index before tests rely on it
     await new Promise(resolve => {
         server = app.listen(0, '127.0.0.1', resolve);
     });
@@ -29,14 +34,18 @@ after(async () => {
     await mongod.stop();
 });
 
+let clientCount = 0;
+
 // A tiny browser: keeps the session cookie between requests
 class Client {
     cookie = '';
+    ip = `10.0.${Math.floor(++clientCount / 250)}.${clientCount % 250}`;
+
     async request(path, options = {}) {
         const res = await fetch(baseUrl + path, {
             redirect: 'manual',
             ...options,
-            headers: { cookie: this.cookie, ...options.headers },
+            headers: { cookie: this.cookie, 'x-forwarded-for': this.ip, ...options.headers },
         });
         const setCookie = res.headers.get('set-cookie');
         if (setCookie) this.cookie = setCookie.split(';')[0];
@@ -52,8 +61,13 @@ class Client {
             headers: { 'content-type': 'application/x-www-form-urlencoded' },
         });
     }
+    postMultipart(path, fields) {
+        const form = new FormData();
+        for (const [key, value] of Object.entries(fields)) form.append(key, value);
+        return this.request(path, { method: 'POST', body: form });
+    }
     // fetch a page and read the CSRF token from its forms
-    async token(path) {
+    async token(path = '/login') {
         const { text } = await this.get(path);
         const match = text.match(/_csrf"? value="([0-9a-f]+)"|_csrf=([0-9a-f]+)/);
         assert.ok(match, `no CSRF token on ${path}`);
@@ -62,21 +76,37 @@ class Client {
     async signup(username) {
         const _csrf = await this.token('/signup');
         const res = await this.post('/signup', { username, email: `${username}@example.com`, password: 'pass1234', _csrf });
-        assert.equal(res.location, '/listings');
+        assert.equal(res.location, '/listings', `signup of ${username} failed`);
+        this.user = await User.findOne({ username });
+        return this.user;
     }
 }
 
-async function createListing(owner) {
+let listingCount = 0;
+function createListing(fields = {}) {
+    listingCount++;
     return Listing.create({
-        title: 'Beach <b>house</b> </script><script>alert(1)</script>',
+        title: `Listing ${listingCount}`,
         description: 'Nice',
-        price: 100,
+        price: 1500,
         location: 'Goa',
         country: 'India',
+        category: 'beaches',
         image: { url: 'https://images.unsplash.com/photo.jpg', filename: 'seed' },
-        owner,
         geometry: { type: 'Point', coordinates: [73.8, 15.5] },
+        ...fields,
     });
+}
+
+async function addReview(listing, author, rating) {
+    const review = await Review.create({ rating, comment: 'ok', author });
+    await Listing.updateOne({ _id: listing._id }, { $push: { reviews: review._id } });
+    return review;
+}
+
+// listing titles on a listings page, in order
+function titlesOn(html) {
+    return [...html.matchAll(/<h5 class="card-title[^"]*">\s*<b>(.*?)<\/b>/g)].map(m => m[1]);
 }
 
 describe('pages and headers', () => {
@@ -88,8 +118,13 @@ describe('pages and headers', () => {
     });
 
     it('reports health', async () => {
-        const res = await new Client().get('/healthz');
-        assert.equal(res.status, 200);
+        assert.equal((await new Client().get('/healthz')).status, 200);
+    });
+
+    it('serves the privacy and terms pages linked from the footer', async () => {
+        const client = new Client();
+        assert.equal((await client.get('/privacy')).status, 200);
+        assert.equal((await client.get('/terms')).status, 200);
     });
 
     it('returns 404 for unknown pages and invalid ids', async () => {
@@ -122,15 +157,119 @@ describe('CSRF and auth', () => {
         const res = await client.post('/login', { username: 'alice', password: 'pass1234', _csrf: loginToken });
         assert.equal(res.location, '/listings');
     });
+
+    it('validates signup and refills the form without the password', async () => {
+        const client = new Client();
+        const _csrf = await client.token('/signup');
+        const res = await client.post('/signup', { username: 'shorty', email: 'shorty@example.com', password: 'short', _csrf });
+        assert.equal(res.location, '/signup');
+        const page = await client.get('/signup');
+        assert.match(page.text, /Password length must be at least 8 characters long/);
+        assert.match(page.text, /value="shorty"/);
+        assert.match(page.text, /value="shorty@example.com"/);
+        assert.ok(!page.text.includes('value="short"'));
+        assert.equal(await User.exists({ username: 'shorty' }), null);
+    });
+
+    it('rejects a second account with the same email (any letter case)', async () => {
+        await new Client().signup('emailowner');
+        const client = new Client();
+        const _csrf = await client.token('/signup');
+        const res = await client.post('/signup', { username: 'copycat', email: 'EmailOwner@Example.com', password: 'pass1234', _csrf });
+        assert.equal(res.location, '/signup');
+        assert.match((await client.get('/signup')).text, /An account with that email already exists/);
+        assert.equal(await User.exists({ username: 'copycat' }), null);
+    });
+
+    it('rejects a taken username with a clear message', async () => {
+        const client = new Client();
+        const _csrf = await client.token('/signup');
+        await client.post('/signup', { username: 'alice', email: 'other@example.com', password: 'pass1234', _csrf });
+        assert.match((await client.get('/signup')).text, /That username is already taken/);
+    });
+});
+
+describe('search, filters and pagination', () => {
+    it('searches title, location and country, case-insensitively', async () => {
+        await createListing({ title: 'Zebra Lodge', location: 'Nairobi', country: 'Kenya' });
+        await createListing({ title: 'Quiet Flat', location: 'Zebraville', country: 'Peru' });
+        await createListing({ title: 'Other Place', location: 'Oslo', country: 'Norway' });
+        const page = await new Client().get('/listings?q=zEbRa');
+        assert.deepEqual(titlesOn(page.text).sort(), ['Quiet Flat', 'Zebra Lodge']);
+        assert.match(page.text, /2 stays/);
+        assert.match(page.text, /name="q" value="zEbRa"/);
+    });
+
+    it('treats search text literally (no regex injection)', async () => {
+        const res = await new Client().get('/listings?q=' + encodeURIComponent('(.*'));
+        assert.equal(res.status, 200);
+        assert.match(res.text, /No stays found/);
+    });
+
+    it('filters by category and ignores unknown categories', async () => {
+        await createListing({ title: 'Igloo Stay', category: 'domes' });
+        const page = await new Client().get('/listings?category=domes');
+        assert.deepEqual(titlesOn(page.text), ['Igloo Stay']);
+        assert.match(page.text, /class="filter active"/);
+
+        const unknown = await new Client().get('/listings?category=nonsense');
+        assert.equal(unknown.status, 200);
+        assert.ok(titlesOn(unknown.text).length > 1);
+    });
+
+    it('paginates 12 listings per page and keeps filters in page links', async () => {
+        for (let i = 1; i <= 14; i++) await createListing({ title: `Pagetest ${i}` });
+        const client = new Client();
+        const first = await client.get('/listings?q=Pagetest');
+        assert.equal(titlesOn(first.text).length, 12);
+        assert.match(first.text, /href="\/listings\?q=Pagetest&amp;page=2"/);
+        const second = await client.get('/listings?q=Pagetest&page=2');
+        assert.deepEqual(titlesOn(second.text), ['Pagetest 13', 'Pagetest 14']);
+        const tooFar = await client.get('/listings?q=Pagetest&page=99');
+        assert.equal(tooFar.status, 200);
+    });
+
+    it('sorts Trending by average rating, then number of reviews', async () => {
+        const author = new mongoose.Types.ObjectId();
+        const good = await createListing({ title: 'Trendy Good' });
+        const best = await createListing({ title: 'Trendy Best' });
+        const popular = await createListing({ title: 'Trendy Popular' });
+        await createListing({ title: 'Trendy None' });
+        await addReview(good, author, 4);
+        await addReview(best, author, 5);
+        await addReview(popular, author, 4);
+        await addReview(popular, author, 4);
+        const page = await new Client().get('/listings?q=Trendy&sort=trending');
+        assert.deepEqual(titlesOn(page.text), ['Trendy Best', 'Trendy Popular', 'Trendy Good', 'Trendy None']);
+    });
+});
+
+describe('ratings and prices', () => {
+    it('shows average rating and review count on cards and the listing page', async () => {
+        const author = new mongoose.Types.ObjectId();
+        const listing = await createListing({ title: 'Rated Place' });
+        await addReview(listing, author, 5);
+        await addReview(listing, author, 4);
+        const index = await new Client().get('/listings?q=Rated%20Place');
+        assert.match(index.text, /fa-star"><\/i> 4\.5\s*<span class="text-muted">\(2\)/);
+        const show = await new Client().get(`/listings/${listing._id}`);
+        assert.match(show.text, /<b>4\.5<\/b>\s*&middot; 2 reviews/);
+        assert.match(show.text, /Rated: 5 stars/);
+        assert.match(show.text, /Rated: 4 stars/);
+    });
+
+    it('shows prices with and without 18% GST', async () => {
+        await createListing({ title: 'Taxed Place', price: 1500 });
+        const page = await new Client().get('/listings?q=Taxed');
+        assert.match(page.text, /&#8377;1,500\/night/);
+        assert.match(page.text, /&#8377;1,770\/night\s*<i>incl\. 18% GST<\/i>/);
+    });
 });
 
 describe('listings and reviews', () => {
     it('does not leak user emails or raw HTML from listing data', async () => {
-        const owner = new Client();
-        await owner.signup('owner1');
-        const user = await mongoose.model('User').findOne({ username: 'owner1' });
-        const listing = await createListing(user._id);
-
+        const owner = await new Client().signup('owner1');
+        const listing = await createListing({ owner: owner._id, title: 'Beach </script><script>alert(1)</script>' });
         const res = await new Client().get(`/listings/${listing._id}`);
         assert.equal(res.status, 200);
         assert.ok(!res.text.includes('owner1@example.com'));
@@ -145,6 +284,20 @@ describe('listings and reviews', () => {
         const _csrf = await client.token('/login');
         const res = await client.post(`/listings/${listing._id}/reviews`, { 'review[rating]': 4, 'review[comment]': 'hi', _csrf });
         assert.equal(res.location, '/login');
+        assert.match((await new Client().get(`/listings/${listing._id}`)).text, /Log in<\/a> to leave a review/);
+    });
+
+    it('requires a star rating and keeps the comment', async () => {
+        const listing = await createListing();
+        const client = new Client();
+        await client.signup('norating');
+        const _csrf = await client.token('/listings');
+        const res = await client.post(`/listings/${listing._id}/reviews`, { 'review[rating]': '', 'review[comment]': 'Lovely view', _csrf });
+        assert.equal(res.location, `/listings/${listing._id}`);
+        const page = await client.get(`/listings/${listing._id}`);
+        assert.match(page.text, /Please select a star rating/);
+        assert.match(page.text, />Lovely view<\/textarea>/);
+        assert.equal((await Listing.findById(listing._id)).reviews.length, 0);
     });
 
     it('creates a review with the current timestamp and lets only its author delete it', async () => {
@@ -152,14 +305,14 @@ describe('listings and reviews', () => {
         const author = new Client();
         await author.signup('reviewer');
         let _csrf = await author.token('/listings');
-        const before = Date.now();
+        const startedAt = Date.now();
         const res = await author.post(`/listings/${listing._id}/reviews`, { 'review[rating]': 5, 'review[comment]': 'Great stay', _csrf });
         assert.equal(res.location, `/listings/${listing._id}`);
 
         const saved = await Listing.findById(listing._id).populate('reviews');
         const review = saved.reviews[0];
         assert.equal(review.comment, 'Great stay');
-        assert.ok(review.createdAt.getTime() >= before - 1000);
+        assert.ok(review.createdAt.getTime() >= startedAt - 1000);
 
         const other = new Client();
         await other.signup('stranger');
@@ -167,28 +320,83 @@ describe('listings and reviews', () => {
         assert.ok(!page.text.includes(`reviews/${review._id}?_method=DELETE`));
         _csrf = await other.token('/listings');
         await other.post(`/listings/${listing._id}/reviews/${review._id}?_method=DELETE`, { _csrf });
-        assert.ok(await mongoose.model('Review').findById(review._id));
+        assert.ok(await Review.findById(review._id));
 
         _csrf = await author.token('/listings');
         await author.post(`/listings/${listing._id}/reviews/${review._id}?_method=DELETE`, { _csrf });
-        assert.equal(await mongoose.model('Review').findById(review._id), null);
+        assert.equal(await Review.findById(review._id), null);
+    });
+
+    it('allows one review per user and none on your own listing', async () => {
+        const host = new Client();
+        const owner = await host.signup('hostreviewer');
+        const listing = await createListing({ owner: owner._id });
+
+        let _csrf = await host.token('/listings');
+        await host.post(`/listings/${listing._id}/reviews`, { 'review[rating]': 5, 'review[comment]': 'Mine is great', _csrf });
+        const hostPage = await host.get(`/listings/${listing._id}`);
+        assert.match(hostPage.text, /You can&#39;t review your own listing/);
+        assert.ok(!hostPage.text.includes('id="review-form"'));
+
+        const guest = new Client();
+        await guest.signup('repeatguest');
+        _csrf = await guest.token('/listings');
+        await guest.post(`/listings/${listing._id}/reviews`, { 'review[rating]': 4, 'review[comment]': 'First', _csrf });
+        await guest.post(`/listings/${listing._id}/reviews`, { 'review[rating]': 1, 'review[comment]': 'Second', _csrf });
+        const guestPage = await guest.get(`/listings/${listing._id}`);
+        assert.match(guestPage.text, /You have reviewed this listing/);
+        assert.equal((await Listing.findById(listing._id)).reviews.length, 1);
     });
 
     it('requires an image and rejects non-image uploads', async () => {
         const client = new Client();
         await client.signup('host');
         const _csrf = await client.token('/listings/new');
-        const fields = { title: 'T', description: 'D', price: '10', location: 'Goa', country: 'India' };
+        const fields = {
+            'listing[title]': 'T', 'listing[description]': 'D', 'listing[price]': '10',
+            'listing[location]': 'Goa', 'listing[country]': 'India', 'listing[category]': 'beaches',
+        };
 
-        const form = new FormData();
-        for (const [key, value] of Object.entries(fields)) form.append(`listing[${key}]`, value);
-        let res = await client.request(`/listings?_csrf=${_csrf}`, { method: 'POST', body: form });
+        let res = await client.postMultipart(`/listings?_csrf=${_csrf}`, fields);
         assert.equal(res.location, '/listings/new');
+        const form = await client.get('/listings/new');
+        assert.match(form.text, /Please upload an image/);
+        assert.match(form.text, /<option value="beaches" selected>/);
 
-        form.append('listing[image]', new Blob(['not an image'], { type: 'text/plain' }), 'notes.txt');
-        res = await client.request(`/listings?_csrf=${_csrf}`, { method: 'POST', body: form });
+        res = await client.postMultipart(`/listings?_csrf=${_csrf}`, {
+            ...fields,
+            'listing[image]': new File(['not an image'], 'notes.txt', { type: 'text/plain' }),
+        });
         assert.equal(res.status, 400);
         assert.match(res.text, /Only PNG and JPG images are allowed/);
+    });
+
+    it('lets the owner edit, and sends invalid edits back with their input', async () => {
+        const client = new Client();
+        const owner = await client.signup('editor');
+        const listing = await createListing({ owner: owner._id, title: 'Before', category: undefined });
+        const _csrf = await client.token(`/listings/${listing._id}/edit`);
+        const url = `/listings/${listing._id}?_method=PUT&_csrf=${_csrf}`;
+        const fields = {
+            'listing[title]': 'After', 'listing[description]': 'Changed description', 'listing[price]': '2000',
+            'listing[location]': 'Goa', 'listing[country]': 'India', 'listing[category]': 'pools',
+            // an empty file input, as a browser sends it when no new image is chosen
+            'listing[image]': new File([], ''),
+        };
+
+        let res = await client.postMultipart(url, { ...fields, 'listing[title]': '' });
+        assert.equal(res.location, `/listings/${listing._id}/edit`);
+        const form = await client.get(`/listings/${listing._id}/edit`);
+        assert.match(form.text, /Title is not allowed to be empty/);
+        assert.match(form.text, />Changed description<\/textarea>/);
+
+        res = await client.postMultipart(url, fields);
+        assert.equal(res.location, `/listings/${listing._id}`);
+        const saved = await Listing.findById(listing._id);
+        assert.equal(saved.title, 'After');
+        assert.equal(saved.category, 'pools');
+        assert.equal(saved.price, 2000);
+        assert.equal(saved.image.url, 'https://images.unsplash.com/photo.jpg');
     });
 
     it('only lets the owner edit a listing', async () => {
@@ -201,13 +409,14 @@ describe('listings and reviews', () => {
 });
 
 describe('rate limiting', () => {
-    it('blocks login after 10 attempts', async () => {
+    it('blocks login after 10 attempts from the same address', async () => {
         const client = new Client();
         const _csrf = await client.token('/login');
         for (let i = 0; i < 11; i++) {
             await client.post('/login', { username: 'alice', password: 'wrong', _csrf });
         }
-        const page = await client.get('/login');
-        assert.match(page.text, /Too many attempts/);
+        assert.match((await client.get('/login')).text, /Too many attempts/);
+        // another address is not affected
+        assert.ok(!(await new Client().get('/login')).text.includes('Too many attempts'));
     });
 });

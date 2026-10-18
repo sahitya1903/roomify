@@ -135,6 +135,9 @@ app.get("/", (req, res) => {
     res.redirect("/listings");
 });
 
+app.get("/privacy", (req, res) => res.render('pages/privacy.ejs'));
+app.get("/terms", (req, res) => res.render('pages/terms.ejs'));
+
 app.use('/listings', listingRouter); //listing routes
 app.use('/listings/:id/reviews', reviewRouter); //review routes
 app.use('/', userRouter); //user routes

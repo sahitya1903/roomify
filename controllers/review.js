@@ -7,6 +7,15 @@ module.exports.createReview=async(req,res)=>{
         req.flash('error','listing you requested does not exist');
         return res.redirect('/listings');
     }
+    const userId=req.user._id;
+    if(listing.owner && listing.owner.equals(userId)){
+        req.flash('error',"You can't review your own listing.");
+        return res.redirect(`/listings/${listing.id}`);
+    }
+    if(await Review.exists({_id:{$in:listing.reviews}, author:userId})){
+        req.flash('error','You have already reviewed this listing.');
+        return res.redirect(`/listings/${listing.id}`);
+    }
     let newReview=new Review(req.body.review);
     newReview.author=req.user._id;
     listing.reviews.push(newReview);

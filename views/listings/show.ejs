@@ -5,6 +5,14 @@
 <div class="row mt-3">
     <div class="col-8 offset-3">
         <h3><%= listing.title %></h3>
+        <div class="listing-rating">
+            <% if (rating.count > 0) { %>
+                <i class="fa-solid fa-star"></i> <b><%= rating.average.toFixed(1) %></b>
+                &middot; <%= rating.count %> review<%= rating.count === 1 ? '' : 's' %>
+            <% } else { %>
+                <span class="text-muted">No reviews yet</span>
+            <% } %>
+        </div>
     </div>
 
     <div class="card col-6 offset-3 show-card listing-card">
@@ -12,7 +20,8 @@
         <div class="card-body">
             <h6 class="card-text">Owned by <i><%= listing.owner ? listing.owner.username : 'Unknown' %></i></h6>
             <p class="card-text"><%= listing.description %> <br>
-                &#8377;<%= listing.price %>/night <br>
+                &#8377;<%= formatPrice(listing.price) %>/night
+                <span class="text-muted">(&#8377;<%= formatPrice(priceWithTax(listing.price)) %> incl. <%= GST_RATE * 100 %>% GST)</span> <br>
                 <%= listing.location %>, <%= listing.country %>
             </p>
         </div>
@@ -20,7 +29,7 @@
     <br>
 
 
-    <% if(currUser && listing.owner && currUser._id.equals(listing.owner._id)){%>
+    <% if(isOwner){%>
         <div class="btns col-6 offset-3">
             <a href="/listings/<%= listing._id %>/edit" class="btn btn-dark edit-btn action-btn">Edit</a>
 
@@ -31,39 +40,41 @@
         </div>
     <% } %>
 
-    <% if(currUser){%>
-        <div class="col-8 offset-3 mb-3">
-            <br>
-            <h4>Leave a Review</h4>
-            <form method="post" action="/listings/<%= listing._id %>/reviews" novalidate
-                class="mb-3 mt-3 needs-validation">
+    <div class="col-8 offset-3 mb-3">
+    <% if(currUser && !isOwner && !hasReviewed){
+        const fr = (typeof formData !== 'undefined' && formData && formData.review) || {}; %>
+        <br>
+        <h4>Leave a Review</h4>
+        <form method="post" action="/listings/<%= listing._id %>/reviews" novalidate
+            class="mb-3 mt-3 needs-validation" id="review-form">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-            <label for="rating" class="form-label">Rating</label>
+            <label class="form-label">Rating</label>
             <fieldset class="starability-slot">
                 <input type="radio" id="no-rate" class="input-no-rate" name="review[rating]"
-                    value="1" checked aria-label="No rating." />
-                <input type="radio" id="first-rate1" name="review[rating]" value="1" />
-                <label for="first-rate1" title="Terrible">1 star</label>
-                <input type="radio" id="first-rate2" name="review[rating]" value="2" />
-                <label for="first-rate2" title="Not good">2 stars</label>
-                <input type="radio" id="first-rate3" name="review[rating]" value="3" />
-                <label for="first-rate3" title="Average">3 stars</label>
-                <input type="radio" id="first-rate4" name="review[rating]" value="4" />
-                <label for="first-rate4" title="Very good">4 stars</label>
-                <input type="radio" id="first-rate5" name="review[rating]" value="5" />
-                <label for="first-rate5" title="Amazing">5 stars</label>
+                    value="" <%= fr.rating ? '' : 'checked' %> aria-label="No rating." />
+                <% const titles = ['Terrible', 'Not good', 'Average', 'Very good', 'Amazing'];
+                   for (let n = 1; n <= 5; n++) { %>
+                    <input type="radio" id="first-rate<%= n %>" name="review[rating]" value="<%= n %>"
+                        <%= String(fr.rating) === String(n) ? 'checked' : '' %> />
+                    <label for="first-rate<%= n %>" title="<%= titles[n - 1] %>"><%= n %> star<%= n === 1 ? '' : 's' %></label>
+                <% } %>
             </fieldset>
+            <div class="invalid-feedback" id="rating-feedback">Please select a star rating.</div>
 
             <div>
                 <label for="comment" class="form-label">Comments</label>
                 <textarea rows="5" cols="30" id="comment" name="review[comment]"
-                    class="form-control" required></textarea>
+                    class="form-control" required><%= fr.comment || '' %></textarea>
                 <div class="invalid-feedback">Please add some comments for review.</div>
             </div>
             <br>
             <button class="btn btn-outline-dark">Submit</button>
-            </form>
+        </form>
+    <% } else if (hasReviewed) { %>
+        <p class="text-muted mt-3">You have reviewed this listing.</p>
+    <% } else if (!currUser) { %>
+        <p class="mt-3"><a href="/login">Log in</a> to leave a review.</p>
     <% } %>
 
     <hr>
@@ -74,8 +85,11 @@
                 <div class="card col-3 mb-3 ms-2">
                     <div class="card-body">
                         <h5 class="card-title"><%= review.author ? review.author.username : 'Deleted user' %></h5>
-                        <p class="starability-result card-text" data-rating="<%= review.rating %>">Rated: 3 stars</p>
+                        <p class="starability-result card-text" data-rating="<%= review.rating %>">Rated: <%= review.rating %> star<%= review.rating === 1 ? '' : 's' %></p>
                         <p class="card-text"> <%= review.comment %></p>
+                        <% if (review.createdAt) { %>
+                            <p class="card-text"><small class="text-muted"><%= review.createdAt.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) %></small></p>
+                        <% } %>
                     </div>
                     <% if(currUser && review.author && currUser._id.equals(review.author._id)){ %>
                     <form class="mb-3" method="post"

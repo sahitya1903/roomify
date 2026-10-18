@@ -10,7 +10,14 @@ A fully functional prototype is implemented and containerized for production dep
 ## ✨ Implemented Features
 
 ### 🏨 Listing Management (CRUD)
-- **Create, Read, Update, Delete:** Hosts can manage accommodation listings with fields for title, description, pricing, location, and country.
+- **Create, Read, Update, Delete:** Hosts can manage accommodation listings with fields for title, description, pricing, location, country, and category.
+- **Friendly Validation:** Invalid forms return to the page with a clear message and the user's input kept.
+
+### 🔎 Search, Categories & Pagination
+- **Search:** The navbar search finds listings by title, location, or country.
+- **Category Filters:** The icon bar filters by category (Beaches, Iconic Cities, Camping…); **Trending** sorts by average rating and number of reviews. Filters combine with search.
+- **Pagination:** 12 listings per page, with page links that keep the current search and filters.
+- **Prices with Tax:** The "Display total after taxes" switch shows prices including 18% GST and is remembered across pages.
 - **Ownership Association:** Every listing is tied to an owner (user). Only the owner is authorized to update or delete it.
 
 ### 🔐 User Authentication & Authorization
@@ -29,7 +36,9 @@ A fully functional prototype is implemented and containerized for production dep
 
 ### 💬 Review & Rating System
 - **Dynamic Ratings:** Users can submit reviews with a comment and a 1–5 star rating using the styled **Starability** CSS system.
-- **Author Identity:** Reviews display the author's username.
+- **Author Identity:** Reviews display the author's username and when they were written.
+- **Average Ratings:** Listing cards and pages show the average rating and number of reviews.
+- **Fair Reviews:** A star rating is required, each user can review a listing once, and owners can't review their own listings.
 - **Delete Functionality:** Review authors can delete their own reviews, triggering an automated update to the parent listing's `reviews` array.
 
 ### 🎨 Responsive & Interactive UI
@@ -179,6 +188,7 @@ Populate the database with sample listings (this deletes existing listings):
 ```bash
 npm run seed
 ```
+Already have data from before categories existed? `npm run add-categories` gives the sample listings their category without deleting anything; other listings get one when their owner edits them.
 Set `SEED_OWNER_ID=<user _id>` to make an existing user the owner of the sample listings.
 
 ### ⚡ Run the Application
@@ -209,7 +219,7 @@ The current SSR (Server-Side Rendered) EJS frontend will be migrated to a **Reac
 ### 🗓️ Other Planned Features
 - [ ] **Booking Flow:** Reservation calendar with check-in/check-out validation and Stripe/Razorpay payment gateway integration.
 - [ ] **Host Dashboard:** A private portal for hosts to track listing performance, view bookings, and manage reservations.
-- [ ] **Advanced Filtering & Search:** Real database query filters based on selected categories and geolocation search.
+- [ ] **Geolocation Search:** Find listings near a place or on a map (search and category filters are already implemented).
 - [ ] **Frontend Testing:** React Testing Library once the React frontend lands (backend end-to-end tests already exist).
 
 ---

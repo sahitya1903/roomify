@@ -108,10 +108,15 @@ module.exports.verifyCsrf=(req,res,next)=>{
     next();
 }
 
-//Limit login/signup attempts to slow down password guessing
+//Limit login/signup attempts to slow down password guessing.
+//Only failed attempts count. An attempt succeeded if it left the user logged in *as the
+//submitted username* (someone already logged in still has req.user after a failed attempt).
+//Counts are kept in memory: they reset on restart and aren't shared between server instances.
 module.exports.authLimiter=rateLimit({
     windowMs: 15*60*1000,
     limit: 10,
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: (req)=>!!(req.user && req.body && req.user.username===req.body.username),
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (req,res)=>{

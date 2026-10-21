@@ -27,7 +27,7 @@ const ejsMate = require('ejs-mate');
 const ExpressError = require('./utils/ExpressError.js');
 const session = require('express-session');
 
-const flash = require('connect-flash');
+const flash = require('./utils/flash.js');
 const passport = require('passport');
 const LocalStrategy = require('passport-local');
 const User = require('./models/user.js');
@@ -58,6 +58,8 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             "script-src": ["'self'", "https://cdn.jsdelivr.net", "https://api.mapbox.com"],
+            // no 'unsafe-inline': all CSS lives in stylesheets (scripts may still set element.style)
+            "style-src": ["'self'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com", "https://api.mapbox.com"],
             "img-src": ["'self'", "data:", "blob:", "https:"],
             "connect-src": ["'self'", "https://api.mapbox.com", "https://*.tiles.mapbox.com", "https://events.mapbox.com"],
             "worker-src": ["'self'", "blob:"],

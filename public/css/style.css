@@ -24,6 +24,29 @@ body{
     color: #222222 !important;
 }
 
+/* Navbar search (moved from navbar.ejs so the CSP can forbid inline styles) */
+.search-btn{
+  background-color: #fe424d;
+  color: #fff;
+  border-radius: 25px;
+  padding: 0 1rem 0 1rem;
+}
+
+.search-btn:hover{
+  background-color: #fe424d;
+  color: #fff;
+}
+
+.search-btn i{
+  display: inline;
+  margin: 0.5rem;
+}
+
+.search-inp{
+  border-radius: 25px;
+  padding: 0.5rem 3rem 0.5rem 3rem;
+}
+
 .f-info-links a{
     text-decoration: none;
     color: #222222; 
@@ -192,4 +215,13 @@ body{
     margin-left: 2rem;
     display: flex;
     align-items: center;
+}
+
+/* Listing grid cards (were inline styles) */
+.listing-grid-card{
+    width: 20rem;
+}
+
+.listing-grid-img{
+    height: 15rem;
 }

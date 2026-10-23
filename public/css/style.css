@@ -225,3 +225,29 @@ body{
 .listing-grid-img{
     height: 15rem;
 }
+
+.edit-preview-img{
+    border-radius: 0.5rem;
+}
+
+/* Sort & price toolbar on the listings page */
+.listings-toolbar{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-end;
+    margin: 1rem 0;
+}
+
+.listings-toolbar .form-control,
+.listings-toolbar .form-select{
+    width: auto;
+}
+
+.listings-toolbar .price-input{
+    max-width: 9rem;
+}
+
+.review-edited{
+    font-style: italic;
+}

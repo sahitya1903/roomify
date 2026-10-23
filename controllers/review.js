@@ -33,3 +33,21 @@ module.exports.deleteReview=async(req,res)=>{
     req.flash('success','Review Deleted!');
     res.redirect(`/listings/${id}`);
 }
+
+module.exports.renderEditForm=async(req,res)=>{
+    const {id, reviewId}=req.params;
+    const listing=await Listing.findById(id,'title');
+    const review=await Review.findById(reviewId);
+    res.render('./reviews/edit.ejs',{listing, review});
+}
+
+module.exports.updateReview=async(req,res)=>{
+    const {id, reviewId}=req.params;
+    const review=await Review.findById(reviewId);
+    review.rating=req.body.review.rating;
+    review.comment=req.body.review.comment;
+    review.editedAt=new Date();
+    await review.save();
+    req.flash('success','Review Updated!');
+    res.redirect(`/listings/${id}`);
+}

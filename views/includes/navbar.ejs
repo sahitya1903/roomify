@@ -1,6 +1,6 @@
 <nav class="navbar navbar-expand-md bg-body-light border-bottom sticky-top">
   <div class="container-fluid">
-    <a class="navbar-brand" href="/listings"><i class="fa-regular fa-compass"></i></a>
+    <a class="navbar-brand" href="/listings" aria-label="Roomify home"><i class="fa-regular fa-compass" aria-hidden="true"></i></a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNavAltMarkup" aria-controls="navbarNavAltMarkup" aria-expanded="false" aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
     </button>
@@ -12,7 +12,7 @@
         <form class="d-flex" action="/listings" method="get" role="search">
           <input class="form-control me-2 search-inp" type="search" name="q" value="<%= (typeof q !== 'undefined' && q) || '' %>" maxlength="100" placeholder="Search destinations" aria-label="Search">
           <button class="btn search-btn" type="submit">
-            <i class="fa-solid fa-magnifying-glass"></i>Search</button>
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>Search</button>
         </form>
       </div>
       <div class="navbar-nav ms-auto">
@@ -21,6 +21,7 @@
           <a class="nav-link" href="/signup"><b>Sign Up</b></a>
           <a class="nav-link" href="/login"><b>Log In</b></a>
         <%} else{ %>
+          <a class="nav-link" href="/listings/mine">My listings</a>
           <form action="/logout" method="post" class="d-flex">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button class="nav-link btn btn-link"><b>Log Out</b></button>

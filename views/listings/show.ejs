@@ -16,7 +16,7 @@
     </div>
 
     <div class="card col-6 offset-3 show-card listing-card">
-        <img src="<%= listing.image.url %>" class="card-img-top show-img" alt="listing-image">
+        <img src="<%= imageUrl(listing.image && listing.image.url) %>" class="card-img-top show-img" alt="<%= listing.title %>">
         <div class="card-body">
             <h6 class="card-text">Owned by <i><%= listing.owner ? listing.owner.username : 'Unknown' %></i></h6>
             <p class="card-text"><%= listing.description %> <br>
@@ -41,7 +41,7 @@
     <% } %>
 
     <div class="col-8 offset-3 mb-3">
-    <% if(currUser && !isOwner && !hasReviewed){
+    <% if(currUser && !isOwner && !myReview){
         const fr = (typeof formData !== 'undefined' && formData && formData.review) || {}; %>
         <br>
         <h4>Leave a Review</h4>
@@ -49,18 +49,7 @@
             class="mb-3 mt-3 needs-validation" id="review-form">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-            <label class="form-label">Rating</label>
-            <fieldset class="starability-slot">
-                <input type="radio" id="no-rate" class="input-no-rate" name="review[rating]"
-                    value="" <%= fr.rating ? '' : 'checked' %> aria-label="No rating." />
-                <% const titles = ['Terrible', 'Not good', 'Average', 'Very good', 'Amazing'];
-                   for (let n = 1; n <= 5; n++) { %>
-                    <input type="radio" id="first-rate<%= n %>" name="review[rating]" value="<%= n %>"
-                        <%= String(fr.rating) === String(n) ? 'checked' : '' %> />
-                    <label for="first-rate<%= n %>" title="<%= titles[n - 1] %>"><%= n %> star<%= n === 1 ? '' : 's' %></label>
-                <% } %>
-            </fieldset>
-            <div class="invalid-feedback" id="rating-feedback">Please select a star rating.</div>
+            <%- include('../includes/rating-input', { selected: fr.rating }) %>
 
             <div>
                 <label for="comment" class="form-label">Comments</label>
@@ -71,8 +60,9 @@
             <br>
             <button class="btn btn-outline-dark">Submit</button>
         </form>
-    <% } else if (hasReviewed) { %>
-        <p class="text-muted mt-3">You have reviewed this listing.</p>
+    <% } else if (myReview) { %>
+        <p class="text-muted mt-3">You have reviewed this listing.
+            <a href="/listings/<%= listing._id %>/reviews/<%= myReview._id %>/edit">Edit your review</a></p>
     <% } else if (!currUser) { %>
         <p class="mt-3"><a href="/login">Log in</a> to leave a review.</p>
     <% } %>
@@ -88,15 +78,18 @@
                         <p class="starability-result card-text" data-rating="<%= review.rating %>">Rated: <%= review.rating %> star<%= review.rating === 1 ? '' : 's' %></p>
                         <p class="card-text"> <%= review.comment %></p>
                         <% if (review.createdAt) { %>
-                            <p class="card-text"><small class="text-muted"><%= review.createdAt.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) %></small></p>
+                            <p class="card-text"><small class="text-muted"><%= review.createdAt.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) %><% if (review.editedAt) { %> <span class="review-edited">(edited)</span><% } %></small></p>
                         <% } %>
                     </div>
                     <% if(currUser && review.author && currUser._id.equals(review.author._id)){ %>
-                    <form class="mb-3" method="post"
-                        action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=DELETE">
-                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <button class="btn btn-sm btn-dark">Delete</button>
-                    </form>
+                    <div class="d-flex gap-2 mb-3">
+                        <a class="btn btn-sm btn-outline-dark" href="/listings/<%= listing._id %>/reviews/<%= review._id %>/edit">Edit</a>
+                        <form method="post"
+                            action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=DELETE">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button class="btn btn-sm btn-dark">Delete</button>
+                        </form>
+                    </div>
                     <% } %>
                 </div>
             <% } %>

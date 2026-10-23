@@ -1,18 +1,20 @@
 <% layout("/layouts/boilerplate") %>
 <body>
 
-    <div id="filters">
+    <nav id="filters" aria-label="Filter listings">
         <%# clicking the active filter again clears it %>
         <a href="<%= listingsUrl({sort: sort === 'trending' ? '' : 'trending'}) %>"
-            class="filter <%= sort === 'trending' ? 'active' : '' %>">
-            <div><i class="fa-solid fa-fire"></i></div>
+            class="filter <%= sort === 'trending' ? 'active' : '' %>"
+            <%- sort === 'trending' ? 'aria-current="true"' : '' %>>
+            <div><i class="fa-solid fa-fire" aria-hidden="true"></i></div>
             <p>Trending</p>
         </a>
 
         <% for (const c of categories) { %>
             <a href="<%= listingsUrl({category: category === c.slug ? '' : c.slug}) %>"
-                class="filter <%= category === c.slug ? 'active' : '' %>">
-                <div><i class="<%= c.icon %>"></i></div>
+                class="filter <%= category === c.slug ? 'active' : '' %>"
+                <%- category === c.slug ? 'aria-current="true"' : '' %>>
+                <div><i class="<%= c.icon %>" aria-hidden="true"></i></div>
                 <p><%= c.label %></p>
             </a>
         <% } %>
@@ -23,14 +25,41 @@
                 <label class="form-check-label" for="flexSwitchCheckDefault">Display total after taxes</label>
             </div>
         </div>
-    </div>
+    </nav>
 
-    <% if (q || category || sort) { %>
-        <div class="results-summary">
+    <form class="listings-toolbar" action="/listings" method="get" id="listings-toolbar" aria-label="Sort and price">
+        <% if (q) { %><input type="hidden" name="q" value="<%= q %>"><% } %>
+        <% if (category) { %><input type="hidden" name="category" value="<%= category %>"><% } %>
+        <div>
+            <label for="sort" class="form-label">Sort by</label>
+            <select name="sort" id="sort" class="form-select">
+                <% for (const [value, option] of Object.entries(sorts)) { %>
+                    <option value="<%= value %>" <%= sort === value ? 'selected' : '' %>><%= option.label %></option>
+                <% } %>
+            </select>
+        </div>
+        <div>
+            <label for="minPrice" class="form-label">Min &#8377;/night</label>
+            <input type="number" min="0" step="1" name="minPrice" id="minPrice" class="form-control price-input"
+                value="<%= minPrice %>" placeholder="Any">
+        </div>
+        <div>
+            <label for="maxPrice" class="form-label">Max &#8377;/night</label>
+            <input type="number" min="0" step="1" name="maxPrice" id="maxPrice" class="form-control price-input"
+                value="<%= maxPrice %>" placeholder="Any">
+        </div>
+        <button class="btn btn-dark">Apply</button>
+    </form>
+
+    <% if (q || category || sort || minPrice !== '' || maxPrice !== '') { %>
+        <div class="results-summary" role="status">
             <%= total %> <%= total === 1 ? 'stay' : 'stays' %>
             <% if (q) { %> matching "<b><%= q %></b>"<% } %>
             <% if (category) { %> in <b><%= categories.find(c => c.slug === category).label %></b><% } %>
-            <% if (sort === 'trending') { %>, top rated first<% } %>
+            <% if (minPrice !== '' && maxPrice !== '') { %> between &#8377;<%= formatPrice(minPrice) %> and &#8377;<%= formatPrice(maxPrice) %>
+            <% } else if (minPrice !== '') { %> from &#8377;<%= formatPrice(minPrice) %>
+            <% } else if (maxPrice !== '') { %> up to &#8377;<%= formatPrice(maxPrice) %><% } %>
+            <% if (sort) { %>, <%= sorts[sort].label.toLowerCase() %><% } %>
             &middot; <a href="/listings">Clear filters</a>
         </div>
     <% } %>
@@ -41,51 +70,10 @@
 
     <div class="row row-cols-lg-3 row-cols-md-2 row-cols-sm-1">
         <% for(let listing of allListings){ %>
-            <a href="/listings/<%= listing._id %>" class="listing-link">
-                <div class="card col listing-card listing-grid-card">
-                    <img src="<%= listing.image && listing.image.url %>" class="card-img-top listing-grid-img" alt="listing-image">
-                    <div class="card-img-overlay"></div>
-                    <div class="card-body">
-                        <h5 class="card-title d-flex justify-content-between">
-                            <b><%= listing.title %></b>
-                            <% if (listing.reviewCount > 0) { %>
-                                <span class="card-rating" title="<%= listing.reviewCount %> review<%= listing.reviewCount === 1 ? '' : 's' %>">
-                                    <i class="fa-solid fa-star"></i> <%= listing.avgRating.toFixed(1) %>
-                                    <span class="text-muted">(<%= listing.reviewCount %>)</span>
-                                </span>
-                            <% } else { %>
-                                <span class="card-rating text-muted">New</span>
-                            <% } %>
-                        </h5>
-                        <h6 class="card-text">
-                            <span class="price-base">&#8377;<%= formatPrice(listing.price) %>/night</span>
-                            <span class="price-with-tax">&#8377;<%= formatPrice(priceWithTax(listing.price)) %>/night
-                                <i>incl. <%= GST_RATE * 100 %>% GST</i></span>
-                        </h6>
-                        <p class="card-text"><%= listing.location %>, <%= listing.country %></p>
-                    </div>
-                </div>
-            </a>
+            <%- include('../includes/listing-card', { listing }) %>
         <% } %>
     </div>
 
-    <% if (totalPages > 1) { %>
-        <nav aria-label="Listings pages">
-            <ul class="pagination justify-content-center">
-                <li class="page-item <%= page <= 1 ? 'disabled' : '' %>">
-                    <a class="page-link" href="<%= listingsUrl({page: page - 1}) %>">Previous</a>
-                </li>
-                <% for (let n = 1; n <= totalPages; n++) { %>
-                    <li class="page-item <%= n === page ? 'active' : '' %>">
-                        <a class="page-link" href="<%= listingsUrl({page: n}) %>"
-                            <%- n === page ? 'aria-current="page"' : '' %>><%= n %></a>
-                    </li>
-                <% } %>
-                <li class="page-item <%= page >= totalPages ? 'disabled' : '' %>">
-                    <a class="page-link" href="<%= listingsUrl({page: page + 1}) %>">Next</a>
-                </li>
-            </ul>
-        </nav>
-    <% } %>
+    <%- include('../includes/pagination') %>
 
 </body>

@@ -48,3 +48,21 @@
   })
   form.addEventListener('change', () => feedback.classList.remove('d-block'))
 })();
+
+
+// Listings toolbar: apply a new sort straight away, and leave empty price boxes out of the URL
+(() => {
+  const toolbar = document.getElementById('listings-toolbar')
+  if (!toolbar) return
+
+  toolbar.addEventListener('submit', () => {
+    for (const input of toolbar.querySelectorAll('input[type="number"], select')) {
+      if (input.value === '') input.disabled = true
+    }
+  })
+  toolbar.querySelector('#sort').addEventListener('change', () => toolbar.requestSubmit())
+  // pages restored with the Back button keep their state, so re-enable the boxes
+  window.addEventListener('pageshow', () => {
+    for (const input of toolbar.querySelectorAll(':disabled')) input.disabled = false
+  })
+})();

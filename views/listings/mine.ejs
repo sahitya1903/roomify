@@ -1,0 +1,19 @@
+<% layout("/layouts/boilerplate") %>
+<body>
+    <div class="d-flex justify-content-between align-items-center mt-3 mb-3">
+        <h3 class="mb-0">My listings <span class="text-muted fs-5">(<%= total %>)</span></h3>
+        <a href="/listings/new" class="btn btn-dark add-btn">Add new listing</a>
+    </div>
+
+    <% if (total === 0) { %>
+        <p class="no-results">You haven't listed a place yet. <a href="/listings/new">Create your first listing</a>.</p>
+    <% } %>
+
+    <div class="row row-cols-lg-3 row-cols-md-2 row-cols-sm-1">
+        <% for (let listing of allListings) { %>
+            <%- include('../includes/listing-card', { listing }) %>
+        <% } %>
+    </div>
+
+    <%- include('../includes/pagination') %>
+</body>

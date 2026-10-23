@@ -25,7 +25,7 @@
 
                 <div class="mb-3">
                     Original Listing Image <br>
-                    <img src="<%= originalImageUrl %>" alt="current listing image">
+                    <img src="<%= imageUrl(listing.image && listing.image.url, 'thumb') %>" alt="Current image of <%= listing.title %>" class="edit-preview-img">
                 </div>
 
                 <div class="mb-3">

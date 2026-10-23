@@ -14,6 +14,9 @@ router.route('/')
 //NEW Route
 router.get('/new',isLoggedIn,listingController.renderNewForm);
 
+//MY LISTINGS Route (before /:id so "mine" isn't read as an id)
+router.get('/mine',isLoggedIn,wrapAsync(listingController.myListings));
+
 router.route('/:id')
 .get(wrapAsync(listingController.showListing))
 .put(isLoggedIn,isOwner,upload.single('listing[image]'),validateListing,wrapAsync(listingController.updateListing))

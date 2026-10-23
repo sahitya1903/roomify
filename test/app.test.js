@@ -115,6 +115,25 @@ describe('pages and headers', () => {
         assert.equal(res.status, 200);
         assert.match(res.headers.get('content-security-policy'), /script-src 'self'/);
         assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+        const styleSrc = res.headers.get('content-security-policy').match(/style-src ([^;]*)/)[1];
+        assert.ok(!styleSrc.includes('unsafe-inline'), 'inline styles must not be allowed');
+    });
+
+    it('has no inline styles, so the strict CSP does not break pages', async () => {
+        const owner = await new Client().signup('styleowner');
+        const listing = await createListing({ owner: owner._id });
+        const client = new Client();
+        for (const path of ['/listings', `/listings/${listing._id}`, '/login', '/signup', '/privacy']) {
+            const { text } = await client.get(path);
+            assert.ok(!/<style|style="/.test(text), `inline style on ${path}`);
+        }
+    });
+
+    it('shows each flash message only once', async () => {
+        const client = new Client();
+        await client.get('/listings/000000000000000000000000');
+        assert.match((await client.get('/listings')).text, /listing you requested does not exist/);
+        assert.ok(!(await client.get('/listings')).text.includes('listing you requested does not exist'));
     });
 
     it('reports health', async () => {
@@ -251,7 +270,8 @@ describe('ratings and prices', () => {
         await addReview(listing, author, 5);
         await addReview(listing, author, 4);
         const index = await new Client().get('/listings?q=Rated%20Place');
-        assert.match(index.text, /fa-star"><\/i> 4\.5\s*<span class="text-muted">\(2\)/);
+        assert.match(index.text, /fa-star" aria-hidden="true"><\/i> 4\.5\s*<span class="text-muted">\(2\)/);
+        assert.match(index.text, /average rating from 2 reviews/);
         const show = await new Client().get(`/listings/${listing._id}`);
         assert.match(show.text, /<b>4\.5<\/b>\s*&middot; 2 reviews/);
         assert.match(show.text, /Rated: 5 stars/);
@@ -408,6 +428,142 @@ describe('listings and reviews', () => {
     });
 });
 
+describe('sorting and price filter', () => {
+    before(async () => {
+        await createListing({ title: 'Sortable Mid', price: 2000 });
+        await createListing({ title: 'Sortable Cheap', price: 500 });
+        await createListing({ title: 'Sortable Pricey', price: 9000 });
+    });
+
+    it('sorts by price both ways and by newest', async () => {
+        const client = new Client();
+        assert.deepEqual(titlesOn((await client.get('/listings?q=Sortable&sort=price-asc')).text),
+            ['Sortable Cheap', 'Sortable Mid', 'Sortable Pricey']);
+        assert.deepEqual(titlesOn((await client.get('/listings?q=Sortable&sort=price-desc')).text),
+            ['Sortable Pricey', 'Sortable Mid', 'Sortable Cheap']);
+        assert.deepEqual(titlesOn((await client.get('/listings?q=Sortable&sort=newest')).text),
+            ['Sortable Pricey', 'Sortable Cheap', 'Sortable Mid']);
+        assert.equal((await client.get('/listings?q=Sortable&sort=bogus')).status, 200);
+    });
+
+    it('filters by price range, swapping a reversed range and ignoring bad values', async () => {
+        const client = new Client();
+        assert.deepEqual(titlesOn((await client.get('/listings?q=Sortable&maxPrice=2000&sort=price-asc')).text),
+            ['Sortable Cheap', 'Sortable Mid']);
+        assert.deepEqual(titlesOn((await client.get('/listings?q=Sortable&minPrice=1000&sort=price-asc')).text),
+            ['Sortable Mid', 'Sortable Pricey']);
+        const swapped = await client.get('/listings?q=Sortable&minPrice=3000&maxPrice=1000');
+        assert.deepEqual(titlesOn(swapped.text), ['Sortable Mid']);
+        assert.match(swapped.text, /between &#8377;1,000 and &#8377;3,000/);
+        assert.equal(titlesOn((await client.get('/listings?q=Sortable&minPrice=-5&maxPrice=abc')).text).length, 3);
+    });
+
+    it('keeps search, category and price in the toolbar and links', async () => {
+        const page = await new Client().get('/listings?q=Sortable&category=beaches&minPrice=100&sort=price-asc');
+        assert.match(page.text, /<input type="hidden" name="q" value="Sortable">/);
+        assert.match(page.text, /<input type="hidden" name="category" value="beaches">/);
+        assert.match(page.text, /<option value="price-asc" selected>/);
+        assert.match(page.text, /name="minPrice" id="minPrice"[^>]*value="100"/);
+        // category links keep the other filters
+        assert.match(page.text, /href="\/listings\?q=Sortable&amp;category=pools&amp;sort=price-asc&amp;minPrice=100"/);
+    });
+});
+
+describe('my listings', () => {
+    it('requires login', async () => {
+        assert.equal((await new Client().get('/listings/mine')).location, '/login');
+    });
+
+    it("shows only the user's own listings, newest first", async () => {
+        const client = new Client();
+        const me = await client.signup('myhost');
+        const other = await new Client().signup('otherhost');
+        await createListing({ owner: me._id, title: 'Mine First' });
+        await createListing({ owner: other._id, title: 'Not Mine' });
+        await createListing({ owner: me._id, title: 'Mine Second' });
+        const page = await client.get('/listings/mine');
+        assert.equal(page.status, 200);
+        assert.deepEqual(titlesOn(page.text), ['Mine Second', 'Mine First']);
+        assert.match(page.text, /My listings <span class="text-muted fs-5">\(2\)/);
+        assert.match(page.text, /href="\/listings\/mine">My listings<\/a>/);
+    });
+
+    it('shows a prompt when the user has no listings', async () => {
+        const client = new Client();
+        await client.signup('nohost');
+        assert.match((await client.get('/listings/mine')).text, /You haven't listed a place yet/);
+    });
+});
+
+describe('images', () => {
+    it('requests resized Cloudinary images and uses the title as alt text', async () => {
+        const url = 'https://res.cloudinary.com/demo/image/upload/v1/roomify_DEV/pic.jpg';
+        const listing = await createListing({ title: 'Cloudy Pic', image: { url, filename: 'roomify_DEV/pic' } });
+        const index = await new Client().get('/listings?q=Cloudy');
+        assert.match(index.text, /src="https:\/\/res\.cloudinary\.com\/demo\/image\/upload\/w_600,h_400,c_fill,q_auto,f_auto\/v1\/roomify_DEV\/pic\.jpg"/);
+        assert.match(index.text, /alt="Cloudy Pic"/);
+        const show = await new Client().get(`/listings/${listing._id}`);
+        assert.match(show.text, /upload\/w_1200,c_limit,q_auto,f_auto\//);
+    });
+});
+
+describe('editing reviews', () => {
+    async function setup(name) {
+        const listing = await createListing();
+        const author = new Client();
+        await author.signup(name);
+        const _csrf = await author.token('/listings');
+        await author.post(`/listings/${listing._id}/reviews`, { 'review[rating]': 2, 'review[comment]': 'Meh', _csrf });
+        const review = (await Listing.findById(listing._id).populate('reviews')).reviews[0];
+        return { listing, author, review, editUrl: `/listings/${listing._id}/reviews/${review._id}` };
+    }
+
+    it('lets the author edit their review and marks it as edited', async () => {
+        const { listing, author, review, editUrl } = await setup('editreviewer');
+        const form = await author.get(`${editUrl}/edit`);
+        assert.equal(form.status, 200);
+        assert.match(form.text, /id="first-rate2" name="review\[rating\]" value="2"\s*checked/);
+        assert.match(form.text, />Meh<\/textarea>/);
+        assert.match((await author.get(`/listings/${listing._id}`)).text, /Edit your review/);
+
+        const _csrf = await author.token(`${editUrl}/edit`);
+        const res = await author.post(`${editUrl}?_method=PUT`, { 'review[rating]': 5, 'review[comment]': 'Actually great', _csrf });
+        assert.equal(res.location, `/listings/${listing._id}`);
+        const saved = await Review.findById(review._id);
+        assert.equal(saved.rating, 5);
+        assert.equal(saved.comment, 'Actually great');
+        assert.ok(saved.editedAt);
+        assert.match((await author.get(`/listings/${listing._id}`)).text, /\(edited\)/);
+    });
+
+    it('sends an invalid edit back to the edit form with the input kept', async () => {
+        const { author, editUrl } = await setup('badeditor');
+        const _csrf = await author.token(`${editUrl}/edit`);
+        const res = await author.post(`${editUrl}?_method=PUT`, { 'review[rating]': '', 'review[comment]': 'Changed text', _csrf });
+        assert.equal(res.location, `${editUrl}/edit`);
+        const form = await author.get(`${editUrl}/edit`);
+        assert.match(form.text, /Please select a star rating/);
+        assert.match(form.text, />Changed text<\/textarea>/);
+    });
+
+    it("doesn't let others edit, or edit through another listing's URL", async () => {
+        const { listing, author, review, editUrl } = await setup('guardedreviewer');
+        const stranger = new Client();
+        await stranger.signup('reviewstranger');
+        assert.equal((await stranger.get(`${editUrl}/edit`)).location, `/listings/${listing._id}`);
+        let _csrf = await stranger.token('/listings');
+        await stranger.post(`${editUrl}?_method=PUT`, { 'review[rating]': 1, 'review[comment]': 'Hacked', _csrf });
+        assert.equal((await Review.findById(review._id)).comment, 'Meh');
+
+        const otherListing = await createListing();
+        const wrongUrl = `/listings/${otherListing._id}/reviews/${review._id}`;
+        assert.equal((await author.get(`${wrongUrl}/edit`)).location, `/listings/${otherListing._id}`);
+        _csrf = await author.token('/listings');
+        await author.post(`${wrongUrl}?_method=PUT`, { 'review[rating]': 1, 'review[comment]': 'Wrong place', _csrf });
+        assert.equal((await Review.findById(review._id)).comment, 'Meh');
+    });
+});
+
 describe('rate limiting', () => {
     it('blocks login after 10 attempts from the same address', async () => {
         const client = new Client();
@@ -418,5 +574,25 @@ describe('rate limiting', () => {
         assert.match((await client.get('/login')).text, /Too many attempts/);
         // another address is not affected
         assert.ok(!(await new Client().get('/login')).text.includes('Too many attempts'));
+    });
+
+    it('does not count successful logins', async () => {
+        const client = new Client();
+        await client.signup('frequentuser');
+        for (let i = 0; i < 12; i++) {
+            const _csrf = await client.token('/login');
+            const res = await client.post('/login', { username: 'frequentuser', password: 'pass1234', _csrf });
+            assert.equal(res.location, '/listings', `login ${i + 1} was blocked`);
+        }
+    });
+
+    it('still counts failed attempts made while logged in as someone else', async () => {
+        const client = new Client();
+        await client.signup('sneaky');
+        const _csrf = await client.token('/login');
+        for (let i = 0; i < 11; i++) {
+            await client.post('/login', { username: 'alice', password: 'wrong', _csrf });
+        }
+        assert.match((await client.get('/login')).text, /Too many attempts/);
     });
 });

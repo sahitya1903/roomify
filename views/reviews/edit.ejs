@@ -1,0 +1,25 @@
+<% layout("/layouts/boilerplate") %>
+<%# after a failed save, show what the user typed instead of the saved values %>
+<% const f = (typeof formData !== 'undefined' && formData && formData.review) || review; %>
+<div class="row mt-3">
+    <div class="col-md-8 offset-md-2">
+        <h3>Edit your review</h3>
+        <p class="text-muted">for <a href="/listings/<%= listing._id %>"><%= listing.title %></a></p>
+        <form method="post" action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=PUT" novalidate
+            class="mb-3 mt-3 needs-validation" id="review-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+            <%- include('../includes/rating-input', { selected: f.rating }) %>
+
+            <div>
+                <label for="comment" class="form-label">Comments</label>
+                <textarea rows="5" cols="30" id="comment" name="review[comment]"
+                    class="form-control" required><%= f.comment || '' %></textarea>
+                <div class="invalid-feedback">Please add some comments for review.</div>
+            </div>
+            <br>
+            <button class="btn btn-dark">Save changes</button>
+            <a href="/listings/<%= listing._id %>" class="btn btn-link">Cancel</a>
+        </form>
+    </div>
+</div>

@@ -26,7 +26,9 @@ module.exports.validateListing=validate(listingSchema,
 
 //Review Schema Validation Middleware
 module.exports.validateReview=validate(reviewSchema,
-    req=>`/listings/${req.params.id}`);
+    req=>req.params.reviewId
+        ? `/listings/${req.params.id}/reviews/${req.params.reviewId}/edit`
+        : `/listings/${req.params.id}`);
 
 //Signup Validation Middleware (never keep the password)
 module.exports.validateSignup=validate(signupSchema,
@@ -73,7 +75,8 @@ module.exports.isOwner=async(req,res,next)=>{
 module.exports.isReviewAuthor=async(req,res,next)=>{
     let {id,reviewId}=req.params;
     let review=await Review.findById(reviewId);
-    if(!review){
+    //the review must exist and belong to the listing in the URL
+    if(!review || !(await Listing.exists({_id:id, reviews:reviewId}))){
         req.flash('error','review you requested does not exist');
         return res.redirect(`/listings/${id}`);
     }

@@ -31,21 +31,23 @@ function ratingStats(reviews){
     return {count,average};
 }
 
-module.exports.index=async(req,res)=>{
-    //read and sanitise the filters from the query string
-    const q=typeof req.query.q==='string' ? req.query.q.trim().slice(0,100) : '';
-    const category=categories.some(c=>c.slug===req.query.category) ? req.query.category : '';
-    const sort=req.query.sort==='trending' ? 'trending' : '';
-    const page=Math.max(1, Number.parseInt(req.query.page,10) || 1);
+//sort options shown on the listings page (value -> label and MongoDB sort)
+const SORTS={
+    '':           {label:'Recommended',        order:{_id:1}},
+    'trending':   {label:'Top rated',          order:{avgRating:-1, reviewCount:-1, _id:1}},
+    'price-asc':  {label:'Price: low to high', order:{price:1, _id:1}},
+    'price-desc': {label:'Price: high to low', order:{price:-1, _id:1}},
+    'newest':     {label:'Newest',             order:{_id:-1}},
+};
 
-    const match={};
-    if(q){
-        const pattern=new RegExp(escapeRegex(q),'i');
-        match.$or=[{title:pattern},{location:pattern},{country:pattern}];
-    }
-    if(category) match.category=category;
+//a non-negative whole number from the query string, or '' if missing/invalid
+function priceParam(value){
+    const n=Number.parseInt(value,10);
+    return Number.isFinite(n) && n>=0 ? n : '';
+}
 
-    //one query: filter, add rating stats, sort, and return one page plus the total count
+//One query: filter, add rating stats, sort, and return one page plus the total count
+async function findListings(match,sort,page){
     const [result]=await Listing.aggregate([
         {$match: match},
         {$lookup: {from: Review.collection.name, localField: 'reviews', foreignField: '_id', as: 'reviewDocs',
@@ -55,28 +57,67 @@ module.exports.index=async(req,res)=>{
             avgRating: {$ifNull: [{$round: [{$avg: '$reviewDocs.rating'}, 1]}, 0]},
         }},
         {$project: {reviewDocs: 0, reviews: 0}},
-        {$sort: sort==='trending' ? {avgRating: -1, reviewCount: -1, _id: 1} : {_id: 1}},
+        {$sort: SORTS[sort].order},
         {$facet: {
             listings: [{$skip: (page-1)*PAGE_SIZE}, {$limit: PAGE_SIZE}],
             total: [{$count: 'count'}],
         }},
     ]);
     const total=result.total[0]?.count || 0;
-    const totalPages=Math.max(1, Math.ceil(total/PAGE_SIZE));
+    return {listings: result.listings, total, totalPages: Math.max(1, Math.ceil(total/PAGE_SIZE))};
+}
 
-    //builds /listings?... links that keep the current filters
-    const current={q, category, sort};
-    const listingsUrl=(changes={})=>{
+//returns a function building `${basePath}?...` links that keep the current filters
+function urlBuilder(basePath,current){
+    return (changes={})=>{
         const params=new URLSearchParams();
         for(const [key,value] of Object.entries({...current, page: undefined, ...changes})){
-            if(value) params.set(key,value);
+            if(value!=='' && value!==undefined && value!==null) params.set(key,value);
         }
         const query=params.toString();
-        return query ? `/listings?${query}` : '/listings';
+        return query ? `${basePath}?${query}` : basePath;
     };
+}
 
+function pageParam(value){
+    return Math.max(1, Number.parseInt(value,10) || 1);
+}
+
+module.exports.index=async(req,res)=>{
+    //read and sanitise the filters from the query string
+    const q=typeof req.query.q==='string' ? req.query.q.trim().slice(0,100) : '';
+    const category=categories.some(c=>c.slug===req.query.category) ? req.query.category : '';
+    const sort=Object.hasOwn(SORTS,req.query.sort) ? req.query.sort : '';
+    let minPrice=priceParam(req.query.minPrice);
+    let maxPrice=priceParam(req.query.maxPrice);
+    if(minPrice!=='' && maxPrice!=='' && minPrice>maxPrice) [minPrice,maxPrice]=[maxPrice,minPrice];
+    const page=pageParam(req.query.page);
+
+    const match={};
+    if(q){
+        const pattern=new RegExp(escapeRegex(q),'i');
+        match.$or=[{title:pattern},{location:pattern},{country:pattern}];
+    }
+    if(category) match.category=category;
+    if(minPrice!=='' || maxPrice!==''){
+        match.price={};
+        if(minPrice!=='') match.price.$gte=minPrice;
+        if(maxPrice!=='') match.price.$lte=maxPrice;
+    }
+
+    const {listings,total,totalPages}=await findListings(match,sort,page);
     res.render('./listings/index.ejs',{
-        allListings: result.listings, q, category, sort, page, totalPages, total, listingsUrl,
+        allListings: listings, q, category, sort, minPrice, maxPrice, page, totalPages, total,
+        sorts: SORTS, listingsUrl: urlBuilder('/listings',{q, category, sort, minPrice, maxPrice}),
+    });
+}
+
+//the logged-in user's own listings, newest first
+module.exports.myListings=async(req,res)=>{
+    const page=pageParam(req.query.page);
+    const {listings,total,totalPages}=await findListings({owner: req.user._id},'newest',page);
+    res.render('./listings/mine.ejs',{
+        allListings: listings, page, totalPages, total, listingsUrl: urlBuilder('/listings/mine',{}),
     });
 }
 
@@ -128,10 +169,10 @@ module.exports.showListing=async(req,res)=>{
     //can the current user leave a review?
     const user=res.locals.currUser;
     const isOwner=!!(user && listing.owner && listing.owner._id.equals(user._id));
-    const hasReviewed=!!(user && listing.reviews.some(r=>r.author && r.author._id.equals(user._id)));
+    const myReview=user ? listing.reviews.find(r=>r.author && r.author._id.equals(user._id)) : undefined;
 
     res.render('./listings/show.ejs',{
-        listing, mapData, isOwner, hasReviewed, rating: ratingStats(listing.reviews),
+        listing, mapData, isOwner, myReview, rating: ratingStats(listing.reviews),
     });
 }
 
@@ -143,9 +184,7 @@ module.exports.renderEditForm=async(req,res)=>{
         return res.redirect('/listings');
     }
 
-    let originalImageUrl=listing.image.url;
-    originalImageUrl=originalImageUrl.replace('/upload','/upload/h_200,w_300')
-    res.render('./listings/edit.ejs',{listing, originalImageUrl});
+    res.render('./listings/edit.ejs',{listing});
 }
 
 module.exports.updateListing=async(req,res)=>{

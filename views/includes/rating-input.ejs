@@ -1,0 +1,13 @@
+<%# star rating radios; pass `selected` (1-5) to pre-select one %>
+<span class="form-label d-block" id="rating-label">Rating</span>
+<fieldset class="starability-slot" aria-labelledby="rating-label">
+    <input type="radio" id="no-rate" class="input-no-rate" name="review[rating]"
+        value="" <%= selected ? '' : 'checked' %> aria-label="No rating." />
+    <% const titles = ['Terrible', 'Not good', 'Average', 'Very good', 'Amazing'];
+       for (let n = 1; n <= 5; n++) { %>
+        <input type="radio" id="first-rate<%= n %>" name="review[rating]" value="<%= n %>"
+            <%= String(selected) === String(n) ? 'checked' : '' %> />
+        <label for="first-rate<%= n %>" title="<%= titles[n - 1] %>"><%= n %> star<%= n === 1 ? '' : 's' %></label>
+    <% } %>
+</fieldset>
+<div class="invalid-feedback" id="rating-feedback">Please select a star rating.</div>

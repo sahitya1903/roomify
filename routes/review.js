@@ -7,7 +7,12 @@ const reviewController=require('../controllers/review.js');
 //ADD Review Route
 router.post("/",isLoggedIn,validateReview,wrapAsync(reviewController.createReview));
 
-//Delete Review Route
-router.delete("/:reviewId",isLoggedIn,isReviewAuthor,wrapAsync(reviewController.deleteReview));
+//Update / Delete Review Routes
+router.route("/:reviewId")
+.put(isLoggedIn,isReviewAuthor,validateReview,wrapAsync(reviewController.updateReview))
+.delete(isLoggedIn,isReviewAuthor,wrapAsync(reviewController.deleteReview));
+
+//Edit Review Form Route
+router.get("/:reviewId/edit",isLoggedIn,isReviewAuthor,wrapAsync(reviewController.renderEditForm));
 
 module.exports=router;

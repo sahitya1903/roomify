@@ -1,0 +1,27 @@
+<a href="/listings/<%= listing._id %>" class="listing-link">
+    <div class="card col listing-card listing-grid-card">
+        <img src="<%= imageUrl(listing.image && listing.image.url, 'card') %>" class="card-img-top listing-grid-img"
+            alt="<%= listing.title %>" loading="lazy">
+        <div class="card-img-overlay"></div>
+        <div class="card-body">
+            <h5 class="card-title d-flex justify-content-between">
+                <b><%= listing.title %></b>
+                <% if (listing.reviewCount > 0) { %>
+                    <span class="card-rating">
+                        <i class="fa-solid fa-star" aria-hidden="true"></i> <%= listing.avgRating.toFixed(1) %>
+                        <span class="text-muted">(<%= listing.reviewCount %>)</span>
+                        <span class="visually-hidden">average rating from <%= listing.reviewCount %> review<%= listing.reviewCount === 1 ? '' : 's' %></span>
+                    </span>
+                <% } else { %>
+                    <span class="card-rating text-muted">New</span>
+                <% } %>
+            </h5>
+            <h6 class="card-text">
+                <span class="price-base">&#8377;<%= formatPrice(listing.price) %>/night</span>
+                <span class="price-with-tax">&#8377;<%= formatPrice(priceWithTax(listing.price)) %>/night
+                    <i>incl. <%= GST_RATE * 100 %>% GST</i></span>
+            </h6>
+            <p class="card-text"><%= listing.location %>, <%= listing.country %></p>
+        </div>
+    </div>
+</a>

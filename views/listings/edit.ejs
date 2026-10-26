@@ -25,12 +25,12 @@
 
                 <div class="mb-3">
                     Original Listing Image <br>
-                    <img src="<%= imageUrl(listing.image && listing.image.url, 'thumb') %>" alt="Current image of <%= listing.title %>" class="edit-preview-img">
+                    <img src="<%= imageUrl(listing.image && listing.image.url, 'thumb') %>" alt="Current image of <%= listing.title %>" class="edit-preview-img" id="image-preview">
                 </div>
 
                 <div class="mb-3">
                     <label for="image" class="form-label">Upload New Image</label>
-                    <input name="listing[image]" id="image" type="file" accept="image/png,image/jpeg" class="form-control">
+                    <input name="listing[image]" id="image" type="file" accept="image/png,image/jpeg" class="form-control" data-preview="image-preview">
                     <div class="form-text">Optional. PNG or JPG, up to 5 MB.</div>
                 </div>
 

@@ -1,14 +1,29 @@
-<% if (totalPages > 1) { %>
+<% if (totalPages > 1) {
+    // first, last, and two pages either side of the current one; "…" for the gaps
+    const shown = [];
+    for (let n = 1; n <= totalPages; n++) {
+        if (n === 1 || n === totalPages || Math.abs(n - page) <= 2) {
+            const last = shown[shown.length - 1];
+            if (last && n - last === 2) shown.push(last + 1);    // a gap of one page: just show it
+            else if (last && n - last > 2) shown.push('gap');
+            shown.push(n);
+        }
+    }
+%>
     <nav aria-label="Listings pages">
         <ul class="pagination justify-content-center">
             <li class="page-item <%= page <= 1 ? 'disabled' : '' %>">
                 <a class="page-link" href="<%= listingsUrl({page: page - 1}) %>">Previous</a>
             </li>
-            <% for (let n = 1; n <= totalPages; n++) { %>
-                <li class="page-item <%= n === page ? 'active' : '' %>">
-                    <a class="page-link" href="<%= listingsUrl({page: n}) %>"
-                        <%- n === page ? 'aria-current="page"' : '' %>><%= n %></a>
-                </li>
+            <% for (const n of shown) { %>
+                <% if (n === 'gap') { %>
+                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                <% } else { %>
+                    <li class="page-item <%= n === page ? 'active' : '' %>">
+                        <a class="page-link" href="<%= listingsUrl({page: n}) %>"
+                            <%- n === page ? 'aria-current="page"' : '' %>><%= n %></a>
+                    </li>
+                <% } %>
             <% } %>
             <li class="page-item <%= page >= totalPages ? 'disabled' : '' %>">
                 <a class="page-link" href="<%= listingsUrl({page: page + 1}) %>">Next</a>

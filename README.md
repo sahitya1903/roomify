@@ -15,7 +15,7 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
 **Finding a place**
 - Search by title, location or country.
 - Filter by category (Rooms, Iconic Cities, Beaches, Camping and more).
-- Sort by recommended, top rated, price (low to high or high to low) or newest.
+- Sort by recommended, trending (top rated), price (low to high or high to low) or newest.
 - Filter by minimum and maximum price per night.
 - Show prices with or without 18% GST; the choice is remembered across pages.
 - 12 listings per page; search, filters and sort are kept when changing pages.
@@ -34,7 +34,7 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
 **Security**
 - Content Security Policy and other security headers (Helmet). No inline scripts or styles are allowed.
 - CSRF tokens on every form, and logout only by POST.
-- Failed login and signup attempts are rate-limited (10 per 15 minutes per IP address).
+- Failed login and signup attempts are rate-limited (10 per 15 minutes per IP address). Counts are stored in MongoDB, so they survive restarts and are shared between server instances.
 - Uploads are limited to one PNG or JPG image of up to 5 MB.
 - User emails are never sent to the browser, and listing data is escaped before it reaches the page.
 
@@ -90,7 +90,7 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
    CLOUD_APISECRET=<your Cloudinary API secret>
    ```
 
-3. Optionally, load the sample listings. This deletes all existing listings first.
+3. Optionally, load the 30 sample listings. This deletes all existing listings and reviews first. On a new database it also creates a `demo` user to own them and prints its password.
 
    ```bash
    npm run seed
@@ -110,7 +110,7 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
 | `CLOUD_FOLDER` | Cloudinary folder for uploaded photos | `roomify_DEV` |
 | `TRUST_PROXY` | Set to `1` when running behind a reverse proxy or load balancer that handles HTTPS | not set |
 | `DNS_SERVERS` | Comma-separated DNS servers, for networks that can't resolve `mongodb+srv://` addresses (e.g. `1.1.1.1,8.8.8.8`) | system DNS |
-| `SEED_OWNER_ID` | User id to set as the owner of the sample listings when seeding | owner in `init/init.js` |
+| `SEED_OWNER_ID` | User id to set as the owner of the sample listings when seeding | the owner in `init/init.js` if that user exists, otherwise a `demo` user |
 
 ### Scripts
 
@@ -120,7 +120,7 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
 | `npm run dev` | Start the server and restart it when files change |
 | `npm test` | Run the end-to-end tests |
 | `npm run lint` | Check the code with ESLint |
-| `npm run seed` | Replace all listings with the sample data |
+| `npm run seed` | Replace all listings and reviews with the sample data |
 | `npm run add-categories` | Give existing sample listings their category without deleting anything (for databases created before categories existed) |
 
 ## Testing

@@ -66,3 +66,29 @@
     for (const input of toolbar.querySelectorAll(':disabled')) input.disabled = false
   })
 })();
+
+
+// Image inputs with data-preview="<img id>": show the chosen file before uploading
+(() => {
+  for (const input of document.querySelectorAll('input[type="file"][data-preview]')) {
+    const preview = document.getElementById(input.dataset.preview)
+    if (!preview) continue
+    const original = { src: preview.getAttribute('src'), hidden: preview.classList.contains('d-none') }
+
+    input.addEventListener('change', () => {
+      if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl)
+      const file = input.files[0]
+      if (file && file.type.startsWith('image/')) {
+        preview.dataset.objectUrl = URL.createObjectURL(file)
+        preview.src = preview.dataset.objectUrl
+        preview.classList.remove('d-none')
+      } else {
+        // nothing chosen: go back to the current image (edit page) or hide the preview (new page)
+        delete preview.dataset.objectUrl
+        if (original.src) preview.src = original.src
+        else preview.removeAttribute('src')
+        preview.classList.toggle('d-none', original.hidden)
+      }
+    })
+  }
+})();

@@ -34,7 +34,7 @@ function ratingStats(reviews){
 //sort options shown on the listings page (value -> label and MongoDB sort)
 const SORTS={
     '':           {label:'Recommended',        order:{_id:1}},
-    'trending':   {label:'Top rated',          order:{avgRating:-1, reviewCount:-1, _id:1}},
+    'trending':   {label:'Trending (top rated)', order:{avgRating:-1, reviewCount:-1, _id:1}},
     'price-asc':  {label:'Price: low to high', order:{price:1, _id:1}},
     'price-desc': {label:'Price: high to low', order:{price:-1, _id:1}},
     'newest':     {label:'Newest',             order:{_id:-1}},

@@ -144,6 +144,8 @@ describe('pages and headers', () => {
         const client = new Client();
         assert.equal((await client.get('/privacy')).status, 200);
         assert.equal((await client.get('/terms')).status, 200);
+        const footer = (await client.get('/privacy')).text;
+        assert.match(footer, /href="https:\/\/github\.com\/sahitya1903\/roomify" aria-label="Roomify on GitHub"/);
     });
 
     it('returns 404 for unknown pages and invalid ids', async () => {
@@ -463,6 +465,7 @@ describe('sorting and price filter', () => {
         assert.match(page.text, /<input type="hidden" name="q" value="Sortable">/);
         assert.match(page.text, /<input type="hidden" name="category" value="beaches">/);
         assert.match(page.text, /<option value="price-asc" selected>/);
+        assert.match(page.text, /<option value="trending" >Trending \(top rated\)<\/option>/);
         assert.match(page.text, /name="minPrice" id="minPrice"[^>]*value="100"/);
         // category links keep the other filters
         assert.match(page.text, /href="\/listings\?q=Sortable&amp;category=pools&amp;sort=price-asc&amp;minPrice=100"/);
@@ -561,6 +564,90 @@ describe('editing reviews', () => {
         _csrf = await author.token('/listings');
         await author.post(`${wrongUrl}?_method=PUT`, { 'review[rating]': 1, 'review[comment]': 'Wrong place', _csrf });
         assert.equal((await Review.findById(review._id)).comment, 'Meh');
+    });
+});
+
+describe('pagination links', () => {
+    // page numbers (and gaps) shown in the pagination bar
+    const pageItems = html => [...html.matchAll(/<li class="page-item[^"]*">\s*<(?:a|span) class="page-link"[^>]*>\s*([^<]+?)\s*<\/(?:a|span)>/g)]
+        .map(m => m[1]).filter(t => t !== 'Previous' && t !== 'Next');
+
+    it('shows the first, last and nearby pages, with gaps collapsed', async () => {
+        await Listing.insertMany(Array.from({ length: 12 * 9 }, (_, i) => ({
+            title: `Manypages ${i + 1}`, description: 'd', price: 100, location: 'Goa', country: 'India', category: 'farms',
+            image: { url: 'https://images.unsplash.com/p.jpg' }, geometry: { type: 'Point', coordinates: [73.8, 15.5] },
+        })));
+        const client = new Client();
+        assert.deepEqual(pageItems((await client.get('/listings?q=Manypages&page=6')).text),
+            ['1', '&hellip;', '4', '5', '6', '7', '8', '9']);
+        // page 5 of 9: both gaps are a single page, so every number is shown
+        assert.deepEqual(pageItems((await client.get('/listings?q=Manypages&page=5')).text),
+            ['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+        assert.deepEqual(pageItems((await client.get('/listings?q=Manypages')).text),
+            ['1', '2', '3', '&hellip;', '9']);
+        // a gap of a single page shows that page instead of "…"
+        assert.deepEqual(pageItems((await client.get('/listings?q=Manypages&page=4')).text),
+            ['1', '2', '3', '4', '5', '6', '&hellip;', '9']);
+    });
+});
+
+describe('rate-limit store (MongoDB)', () => {
+    const MongoRateLimitStore = require('../utils/mongoRateLimitStore.js');
+
+    it('counts hits, starts a new window after it ends, and can decrement and reset', async () => {
+        const store = new MongoRateLimitStore({ prefix: 'unit:' });
+        store.init({ windowMs: 300 });
+        assert.equal((await store.increment('ip')).totalHits, 1);
+        assert.equal((await store.increment('ip')).totalHits, 2);
+        await store.decrement('ip');
+        assert.equal((await store.get('ip')).totalHits, 1);
+        await new Promise(resolve => setTimeout(resolve, 350));
+        assert.equal(await store.get('ip'), undefined);
+        assert.equal((await store.increment('ip')).totalHits, 1, 'a new window starts from 1');
+        await store.resetKey('ip');
+        assert.equal(await store.get('ip'), undefined);
+    });
+
+    it('stores failed login attempts in the database', async () => {
+        const client = new Client();
+        const _csrf = await client.token('/login');
+        await client.post('/login', { username: 'nobody', password: 'wrong', _csrf });
+        const doc = await mongoose.connection.collection('ratelimits').findOne({ _id: `auth:${client.ip}` });
+        assert.equal(doc.hits, 1);
+        assert.ok(doc.expiresAt > new Date());
+    });
+});
+
+describe('seed script', () => {
+    const { execFile } = require('node:child_process');
+    const path = require('node:path');
+    const runSeed = (env = {}) => new Promise(resolve => {
+        execFile(process.execPath, [path.join(__dirname, '../init/index.js')], {
+            env: { ...process.env, ATLASDB_URL: mongod.getUri('seedtest'), DNS_SERVERS: '', SEED_OWNER_ID: '', ...env },
+        }, (err, stdout, stderr) => resolve({ code: err ? err.code : 0, out: stdout + stderr }));
+    });
+
+    it('creates a demo owner on a fresh database, reuses it, and leaves no orphaned reviews', async () => {
+        const first = await runSeed();
+        assert.equal(first.code, 0, first.out);
+        assert.match(first.out, /Created user "demo" with password: \S+/);
+        assert.match(first.out, /30 listings, owned by "demo"/);
+
+        const db = mongoose.connection.getClient().db('seedtest');
+        await db.collection('reviews').insertOne({ rating: 3, comment: 'old' });
+        const second = await runSeed();
+        assert.equal(second.code, 0, second.out);
+        assert.ok(!second.out.includes('Created user'), 'demo user should be reused');
+        assert.equal(await db.collection('listings').countDocuments(), 30);
+        assert.equal(await db.collection('reviews').countDocuments(), 0);
+        const demo = await db.collection('users').findOne({ username: 'demo' });
+        assert.equal(await db.collection('listings').countDocuments({ owner: demo._id }), 30);
+    });
+
+    it('fails clearly when SEED_OWNER_ID is not a user', async () => {
+        const res = await runSeed({ SEED_OWNER_ID: '000000000000000000000000' });
+        assert.notEqual(res.code, 0);
+        assert.match(res.out, /SEED_OWNER_ID 000000000000000000000000 is not a user/);
     });
 });
 

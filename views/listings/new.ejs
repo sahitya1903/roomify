@@ -19,7 +19,8 @@
 
                 <div class="mb-3">
                     <label for="image" class="form-label">Upload Listing Image</label>
-                    <input name="listing[image]" id="image" type="file" accept="image/png,image/jpeg" class="form-control" required>
+                    <input name="listing[image]" id="image" type="file" accept="image/png,image/jpeg" class="form-control" data-preview="image-preview" required>
+                    <img id="image-preview" class="edit-preview-img mt-2 d-none" alt="Preview of the chosen image">
                     <div class="form-text">PNG or JPG, up to 5 MB.</div>
                     <div class="invalid-feedback">Choose an image</div>
                 </div>

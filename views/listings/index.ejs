@@ -1,5 +1,5 @@
 <% layout("/layouts/boilerplate") %>
-<body>
+<% block('title').replace('Explore stays') %>
 
     <nav id="filters" aria-label="Filter listings">
         <%# clicking the active filter again clears it %>
@@ -76,4 +76,4 @@
 
     <%- include('../includes/pagination') %>
 
-</body>
+

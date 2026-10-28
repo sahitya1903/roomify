@@ -11,7 +11,7 @@ body{
 
 /*Navbar*/
 .navbar{
-    height: 5rem;
+    min-height: 5rem;
     background-color: white;
 }
 
@@ -49,7 +49,8 @@ body{
 
 .f-info-links a{
     text-decoration: none;
-    color: #222222; 
+    color: #222222;
+    margin: 0 0.5rem;
 }
 
 .f-info-links a:hover{
@@ -67,7 +68,9 @@ body{
 
 .f-info{
     text-align: center;
-    height: 8rem;
+    min-height: 8rem;
+    padding: 1rem 0;
+    gap: 0.5rem;
     background-color: #ebebeb;
     display: flex;
     flex-wrap: wrap;
@@ -117,7 +120,7 @@ body{
 
 /* Show Page */
 .show-img{
-    height: 30vh;
+    height: clamp(14rem, 40vh, 28rem);
 }
 
 .btns{
@@ -140,8 +143,15 @@ body{
 /*MAP*/
 #map {
     height: 400px;
-    width: 80vh;
- }
+    width: 100%;
+    border-radius: 1rem;
+}
+
+@media (max-width: 575.98px) {
+    #map {
+        height: 300px;
+    }
+}
 
 #filters{
     display: flex;
@@ -213,13 +223,15 @@ body{
     height: 3.25rem;
     padding: 0.8rem;
     margin-left: 2rem;
+    margin-top: 1rem;
     display: flex;
     align-items: center;
 }
 
 /* Listing grid cards (were inline styles) */
 .listing-grid-card{
-    width: 20rem;
+    width: 100%;
+    max-width: 20rem;
 }
 
 .listing-grid-img{
@@ -253,6 +265,31 @@ body{
 
 .listings-toolbar .price-input{
     max-width: 9rem;
+}
+
+/* Phones: let the search box and the tax switch fit the screen */
+@media (max-width: 767.98px) {
+    .search-inp{
+        padding: 0.5rem 1rem;
+        min-width: 0;
+    }
+
+    .navbar-collapse{
+        padding-bottom: 0.75rem;
+    }
+
+    .filter{
+        margin-right: 1.25rem;
+    }
+
+    .tax-toggle{
+        margin-left: 0;
+    }
+
+@media (max-width: 575.98px) {
+    .listing-grid-card{
+        max-width: none;
+    }
 }
 
 .review-edited{

@@ -1,7 +1,8 @@
 <% layout("/layouts/boilerplate") %>
+<% block('title').replace('Sign up') %>
 <% const f = (typeof formData !== 'undefined' && formData) || {}; %>
 <div class="row mt-3">
-    <div class="col-6 offset-3">
+    <div class="col-12 col-md-8 offset-md-2 col-lg-6 offset-lg-3">
         <h3>SignUp on Roomify</h3>
         <form action="/signup" method="post" novalidate class="needs-validation">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">

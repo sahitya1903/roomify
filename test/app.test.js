@@ -154,6 +154,41 @@ describe('pages and headers', () => {
         assert.equal((await client.get('/listings/not-an-id')).status, 404);
     });
 
+    it('gives each page its own title', async () => {
+        const owner = await new Client().signup('titleowner');
+        const listing = await createListing({ owner: owner._id, title: 'Tom & Jerry <Hut>' });
+        const client = new Client();
+        const titleOf = async path => (await client.get(path)).text.match(/<title>(.*?)<\/title>/)[1];
+        assert.equal(await titleOf('/listings'), 'Explore stays · Roomify');
+        assert.equal(await titleOf(`/listings/${listing._id}`), 'Tom &amp; Jerry &lt;Hut&gt; · Roomify');
+        assert.equal(await titleOf('/login'), 'Log in · Roomify');
+        assert.equal(await titleOf('/signup'), 'Sign up · Roomify');
+        assert.equal(await titleOf('/privacy'), 'Privacy · Roomify');
+        assert.equal(await titleOf('/nope'), 'Page not found · Roomify');
+    });
+
+    it('serves a favicon and a current copyright line', async () => {
+        const client = new Client();
+        const icon = await client.get('/favicon.svg');
+        assert.equal(icon.status, 200);
+        assert.match(icon.headers.get('content-type'), /image\/svg\+xml/);
+        const { text } = await client.get('/listings');
+        assert.match(text, /<link rel="icon" href="\/favicon\.svg"/);
+        assert.ok(text.includes(`&copy; ${new Date().getFullYear()} Roomify`));
+        assert.ok(!text.includes('Private Limited'));
+    });
+
+    it('uses only responsive column offsets, so pages fit on phones', async () => {
+        const owner = await new Client().signup('gridowner');
+        const listing = await createListing({ owner: owner._id });
+        await addReview(listing, owner._id, 5);
+        const client = new Client();
+        for (const path of ['/listings', `/listings/${listing._id}`, '/login', '/signup', '/nope']) {
+            const { text } = await client.get(path);
+            assert.ok(!/\boffset-\d/.test(text), `fixed offset column on ${path}`);
+        }
+    });
+
     it('redirects for a listing that does not exist', async () => {
         const res = await new Client().get('/listings/000000000000000000000000');
         assert.equal(res.location, '/listings');

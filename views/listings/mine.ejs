@@ -1,6 +1,6 @@
 <% layout("/layouts/boilerplate") %>
-<body>
-    <div class="d-flex justify-content-between align-items-center mt-3 mb-3">
+<% block('title').replace('My listings') %>
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-3 mb-3">
         <h3 class="mb-0">My listings <span class="text-muted fs-5">(<%= total %>)</span></h3>
         <a href="/listings/new" class="btn btn-dark add-btn">Add new listing</a>
     </div>
@@ -16,4 +16,4 @@
     </div>
 
     <%- include('../includes/pagination') %>
-</body>
+

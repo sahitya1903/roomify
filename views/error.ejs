@@ -1,7 +1,8 @@
 <% layout('/layouts/boilerplate') %>
+<% block('title').replace((typeof err !== 'undefined' && err.statusCode === 404) ? 'Page not found' : 'Something went wrong') %>
 
 <div class="row">
-    <div class="alert alert-danger col-6 offset-3" role="alert">
+    <div class="alert alert-danger col-12 col-md-8 offset-md-2 col-lg-6 offset-lg-3" role="alert">
         <h4 class="alert-heading"><%= err.message %></h4>
     </div>
 </div>

@@ -1,9 +1,9 @@
 <% layout("/layouts/boilerplate") %>
+<% block('title').replace('Edit ' + listing.title) %>
 <%# after a failed save, show what the user typed instead of the saved values %>
 <% const f = (typeof formData !== 'undefined' && formData && formData.listing) || listing; %>
-<body>
     <div class="row">
-        <div class="col-8 offset-2">
+        <div class="col-12 col-md-10 offset-md-1 col-lg-8 offset-lg-2">
             <h3>Edit listing</h3>
             <h5>Listing ID: <%= listing._id %></h5>
             <form method="post"
@@ -35,13 +35,13 @@
                 </div>
 
                 <div class="row">
-                    <div class="mb-3 col-4">
+                    <div class="mb-3 col-sm-4">
                         <label for="price" class="form-label">Price per night (&#8377;)</label>
                         <input name="listing[price]" id="price" value="<%= f.price %>" type="number" min="0" step="1" class="form-control" required>
                         <div class="invalid-feedback">Enter price</div>
                     </div>
 
-                    <div class="mb-3 col-md-8">
+                    <div class="mb-3 col-sm-8">
                         <label for="location" class="form-label">Location</label>
                         <input name="listing[location]" id="location" value="<%= f.location %>" type="text" class="form-control" required>
                         <div class="invalid-feedback">Enter Location</div>
@@ -72,4 +72,4 @@
             </form>
         </div>
     </div>
-</body>
+

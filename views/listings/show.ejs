@@ -1,9 +1,9 @@
 <% layout("/layouts/boilerplate") %>
+<% block('title').replace(listing.title) %>
 <script type="application/json" id="map-data"><%- mapData %></script>
 
-<body>
 <div class="row mt-3">
-    <div class="col-8 offset-3">
+    <div class="col-12 col-lg-8 offset-lg-2">
         <h3><%= listing.title %></h3>
         <div class="listing-rating">
             <% if (rating.count > 0) { %>
@@ -15,7 +15,7 @@
         </div>
     </div>
 
-    <div class="card col-6 offset-3 show-card listing-card">
+    <div class="card col-12 col-lg-8 offset-lg-2 show-card listing-card">
         <img src="<%= imageUrl(listing.image && listing.image.url) %>" class="card-img-top show-img" alt="<%= listing.title %>">
         <div class="card-body">
             <h6 class="card-text">Owned by <i><%= listing.owner ? listing.owner.username : 'Unknown' %></i></h6>
@@ -26,11 +26,9 @@
             </p>
         </div>
     </div>
-    <br>
-
 
     <% if(isOwner){%>
-        <div class="btns col-6 offset-3">
+        <div class="btns col-12 col-lg-8 offset-lg-2 mb-3">
             <a href="/listings/<%= listing._id %>/edit" class="btn btn-dark edit-btn action-btn">Edit</a>
 
             <form action="/listings/<%= listing._id %>/?_method=DELETE" method="post">
@@ -40,7 +38,7 @@
         </div>
     <% } %>
 
-    <div class="col-8 offset-3 mb-3">
+    <div class="col-12 col-lg-8 offset-lg-2 mb-3">
     <% if(currUser && !isOwner && !myReview){
         const fr = (typeof formData !== 'undefined' && formData && formData.review) || {}; %>
         <br>
@@ -69,10 +67,11 @@
 
     <hr>
     <% if(listing.reviews.length>0){ %>
-        <div class="row">
-            <h4>All reviews</h4>
+        <h4>All reviews</h4>
+        <div class="row g-3">
             <% for(let review of listing.reviews){ %>
-                <div class="card col-3 mb-3 ms-2">
+                <div class="col-12 col-sm-6">
+                <div class="card h-100 review-card">
                     <div class="card-body">
                         <h5 class="card-title"><%= review.author ? review.author.username : 'Deleted user' %></h5>
                         <p class="starability-result card-text" data-rating="<%= review.rating %>">Rated: <%= review.rating %> star<%= review.rating === 1 ? '' : 's' %></p>
@@ -82,7 +81,7 @@
                         <% } %>
                     </div>
                     <% if(currUser && review.author && currUser._id.equals(review.author._id)){ %>
-                    <div class="d-flex gap-2 mb-3">
+                    <div class="d-flex gap-2 px-3 pb-3">
                         <a class="btn btn-sm btn-outline-dark" href="/listings/<%= listing._id %>/reviews/<%= review._id %>/edit">Edit</a>
                         <form method="post"
                             action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=DELETE">
@@ -92,17 +91,17 @@
                     </div>
                     <% } %>
                 </div>
+                </div>
             <% } %>
         </div>
     <% } %>
     </div>
 
-    <div class="col-8 offset-3 mb-3">
+    <div class="col-12 col-lg-8 offset-lg-2 mb-3">
         <h3>Where you'll be</h3>
         <div id="map"></div>
     </div>
 </div>
 
-</body>
 
 <script src="/js/map.js"></script>

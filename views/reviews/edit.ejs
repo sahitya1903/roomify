@@ -1,4 +1,5 @@
 <% layout("/layouts/boilerplate") %>
+<% block('title').replace('Edit your review') %>
 <%# after a failed save, show what the user typed instead of the saved values %>
 <% const f = (typeof formData !== 'undefined' && formData && formData.review) || review; %>
 <div class="row mt-3">

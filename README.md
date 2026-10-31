@@ -9,7 +9,7 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
 **Listings**
 - Create, edit and delete listings with a title, description, price, location, country, category and photo.
 - Only the owner of a listing can edit or delete it.
-- Each listing page shows an interactive Mapbox map with a marker at the listing's location.
+- Each listing page shows an interactive Mapbox map with a marker at the listing's location. Without a Mapbox token the page shows the location as text instead, and Mapbox is only loaded on pages that show a map.
 - A "My listings" page shows the logged-in user's own listings.
 
 **Finding a place**

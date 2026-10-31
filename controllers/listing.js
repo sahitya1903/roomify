@@ -3,14 +3,13 @@ const Review=require('../models/review');
 const categories=require('../utils/categories');
 const { uploadImage, deleteImage }=require('../cloudConfig.js');
 const mbxGeocoding = require('@mapbox/mapbox-sdk/services/geocoding');
-const mapToken=process.env.MAP_TOKEN;
 let geocodingClient;   //created on first use, so the app can start without a Mapbox token
 
 const PAGE_SIZE=12;
 
 //returns GeoJSON point for a place, or undefined if Mapbox can't find it
 async function geocode(location,country){
-    geocodingClient ??= mbxGeocoding({ accessToken: mapToken });
+    geocodingClient ??= mbxGeocoding({ accessToken: process.env.MAP_TOKEN });
     let response= await geocodingClient.forwardGeocode({
         query: [location,country].filter(Boolean).join(', '),
         limit: 1,
@@ -160,10 +159,13 @@ module.exports.showListing=async(req,res)=>{
         return res.redirect('/listings');
     }
     //only what the map needs; "<" is escaped so the data can't close the <script> tag
+    const mapToken=process.env.MAP_TOKEN;
+    const coordinates=listing.geometry?.coordinates;
+    const hasMap=!!(mapToken && coordinates && coordinates.length===2);
     const mapData=JSON.stringify({
         mapToken,
         title: listing.title,
-        coordinates: listing.geometry?.coordinates,
+        coordinates,
     }).replace(/</g,'\\u003c');
 
     //can the current user leave a review?
@@ -172,7 +174,7 @@ module.exports.showListing=async(req,res)=>{
     const myReview=user ? listing.reviews.find(r=>r.author && r.author._id.equals(user._id)) : undefined;
 
     res.render('./listings/show.ejs',{
-        listing, mapData, isOwner, myReview, rating: ratingStats(listing.reviews),
+        listing, mapData, hasMap, isOwner, myReview, rating: ratingStats(listing.reviews),
     });
 }
 

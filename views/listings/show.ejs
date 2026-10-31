@@ -1,13 +1,17 @@
 <% layout("/layouts/boilerplate") %>
 <% block('title').replace(listing.title) %>
+<% if (hasMap) { %>
+<% block('head').append('<link href="https://api.mapbox.com/mapbox-gl-js/v3.21.0/mapbox-gl.css" rel="stylesheet">') %>
+<% block('head').append('<script src="https://api.mapbox.com/mapbox-gl-js/v3.21.0/mapbox-gl.js"></script>') %>
 <script type="application/json" id="map-data"><%- mapData %></script>
+<% } %>
 
 <div class="row mt-3">
     <div class="col-12 col-lg-8 offset-lg-2">
         <h3><%= listing.title %></h3>
         <div class="listing-rating">
             <% if (rating.count > 0) { %>
-                <i class="fa-solid fa-star"></i> <b><%= rating.average.toFixed(1) %></b>
+                <i class="fa-solid fa-star" aria-hidden="true"></i> <b><%= rating.average.toFixed(1) %></b>
                 &middot; <%= rating.count %> review<%= rating.count === 1 ? '' : 's' %>
             <% } else { %>
                 <span class="text-muted">No reviews yet</span>
@@ -99,9 +103,13 @@
 
     <div class="col-12 col-lg-8 offset-lg-2 mb-3">
         <h3>Where you'll be</h3>
-        <div id="map"></div>
+        <p class="listing-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <%= listing.location %>, <%= listing.country %></p>
+        <% if (hasMap) { %>
+            <div id="map" role="region" aria-label="Map showing the area around <%= listing.title %>"></div>
+        <% } %>
     </div>
 </div>
 
-
+<% if (hasMap) { %>
 <script src="/js/map.js"></script>
+<% } %>

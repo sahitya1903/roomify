@@ -13,6 +13,7 @@ before(async () => {
     process.env.ATLASDB_URL = mongod.getUri('roomify');
     process.env.SECRET = 'test-secret';
     process.env.DNS_SERVERS = '';
+    process.env.MAP_TOKEN = 'pk.test-token'; // never used to call Mapbox: listings are inserted with coordinates
     process.env.TRUST_PROXY = '1'; // lets each test client have its own IP (separate rate-limit buckets)
 
     const { app, dbReady } = require('../app.js');
@@ -196,6 +197,19 @@ describe('pages and headers', () => {
 });
 
 describe('CSRF and auth', () => {
+    it('shows hosting and account links that match the visitor', async () => {
+        const client = new Client();
+        const guest = (await client.get('/listings')).text;
+        assert.match(guest, />Become a host</);
+        assert.match(guest, /<b>Sign up<\/b>/);
+        assert.ok(!guest.includes('Add a listing'));
+        await client.signup('navuser');
+        const member = (await client.get('/listings')).text;
+        assert.match(member, />Add a listing</);
+        assert.match(member, /<b>Log out<\/b>/);
+        assert.ok(!member.includes('Become a host'));
+    });
+
     it('rejects forms without a CSRF token', async () => {
         const res = await new Client().post('/signup', { username: 'x', email: 'x@example.com', password: 'p' });
         assert.equal(res.status, 403);
@@ -333,6 +347,25 @@ describe('listings and reviews', () => {
         assert.ok(!res.text.includes('</script><script>alert(1)'));
         const json = res.text.match(/<script type="application\/json" id="map-data">(.*?)<\/script>/s)[1];
         assert.equal(JSON.parse(json).title, listing.title);
+    });
+
+    it('loads the map only on listing pages, and only with a Mapbox token', async () => {
+        const listing = await createListing({ location: 'Calangute', country: 'India' });
+        const client = new Client();
+        const withMap = (await client.get(`/listings/${listing._id}`)).text;
+        assert.match(withMap, /<div id="map"/);
+        assert.match(withMap, /api\.mapbox\.com\/mapbox-gl-js\/v[\d.]+\/mapbox-gl\.js/);
+        assert.ok(!(await client.get('/listings')).text.includes('mapbox-gl'), 'Mapbox loaded on a page without a map');
+
+        const token = process.env.MAP_TOKEN;
+        delete process.env.MAP_TOKEN;
+        try {
+            const noMap = (await client.get(`/listings/${listing._id}`)).text;
+            assert.ok(!noMap.includes('id="map"') && !noMap.includes('mapbox-gl') && !noMap.includes('map-data'));
+            assert.match(noMap, /Calangute, India/);
+        } finally {
+            process.env.MAP_TOKEN = token;
+        }
     });
 
     it('requires login to post a review', async () => {

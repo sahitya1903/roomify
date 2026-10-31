@@ -212,6 +212,10 @@ body{
     margin: 1rem 0;
 }
 
+.listing-location i{
+    color: #fe424d;
+}
+
 .listing-rating{
     font-size: 1rem;
     margin-bottom: 0.5rem;

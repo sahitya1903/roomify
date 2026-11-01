@@ -7,15 +7,31 @@ let geocodingClient;   //created on first use, so the app can start without a Ma
 
 const PAGE_SIZE=12;
 
-//returns GeoJSON point for a place, or undefined if Mapbox can't find it
+//looks up a place on Mapbox: { geometry } on success, otherwise { error } with a message for the user
 async function geocode(location,country){
-    geocodingClient ??= mbxGeocoding({ accessToken: process.env.MAP_TOKEN });
-    let response= await geocodingClient.forwardGeocode({
-        query: [location,country].filter(Boolean).join(', '),
-        limit: 1,
-        })
-        .send();
-    return response.body.features[0]?.geometry;
+    if(!process.env.MAP_TOKEN){
+        console.warn('MAP_TOKEN is not set, so listing locations cannot be looked up');
+        return { error: "Location lookup isn't set up on this server yet, so listings can't be created or moved. Please try again later." };
+    }
+    let response;
+    try{
+        geocodingClient ??= mbxGeocoding({ accessToken: process.env.MAP_TOKEN });
+        response= await geocodingClient.forwardGeocode({
+            query: [location,country].filter(Boolean).join(', '),
+            limit: 1,
+            })
+            .send();
+    }catch(err){
+        //a rejected or malformed token, a network failure or a Mapbox outage
+        geocodingClient=undefined;   //build a fresh client next time, in case the token is fixed
+        console.error('Mapbox geocoding failed:', err.message);
+        return { error: "Couldn't reach the map service to look up that location. Please try again in a moment." };
+    }
+    const geometry=response.body.features[0]?.geometry;
+    if(!geometry){
+        return { error: 'Could not find that location on the map. Please check it and try again.' };
+    }
+    return { geometry };
 }
 
 //make user input safe to use inside a regular expression
@@ -131,9 +147,9 @@ module.exports.createListing=async(req,res)=>{
         return res.redirect('/listings/new');
     }
     const {location,country}=req.body.listing;
-    const geometry=await geocode(location,country);
-    if(!geometry){
-        req.flash('error','Could not find that location on the map. Please check it and try again.');
+    const {geometry,error}=await geocode(location,country);
+    if(error){
+        req.flash('error',error);
         req.session.formData=req.body;
         return res.redirect('/listings/new');
     }
@@ -199,9 +215,9 @@ module.exports.updateListing=async(req,res)=>{
 
     const {title,description,price,location,country,category}=req.body.listing;
     if(location!==listing.location || country!==listing.country){
-        const geometry=await geocode(location,country);
-        if(!geometry){
-            req.flash('error','Could not find that location on the map. Please check it and try again.');
+        const {geometry,error}=await geocode(location,country);
+        if(error){
+            req.flash('error',error);
             req.session.formData=req.body;
             return res.redirect(`/listings/${id}/edit`);
         }

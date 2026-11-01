@@ -461,6 +461,49 @@ describe('listings and reviews', () => {
         assert.match(res.text, /Only PNG and JPG images are allowed/);
     });
 
+    it('sends the form back with a clear message when a location cannot be looked up', async () => {
+        const client = new Client();
+        const owner = await client.signup('maphost');
+        const png = () => new File([Buffer.from('89504e470d0a1a0a', 'hex')], 'room.png', { type: 'image/png' });
+        const fields = {
+            'listing[title]': 'Mapless villa', 'listing[description]': 'D', 'listing[price]': '10',
+            'listing[location]': 'Calangute', 'listing[country]': 'India', 'listing[category]': 'beaches',
+        };
+        const token = process.env.MAP_TOKEN;
+        try {
+            // no token configured
+            delete process.env.MAP_TOKEN;
+            let _csrf = await client.token('/listings/new');
+            let res = await client.postMultipart(`/listings?_csrf=${_csrf}`, { ...fields, 'listing[image]': png() });
+            assert.equal(res.location, '/listings/new');
+            let form = (await client.get('/listings/new')).text;
+            assert.match(form, /Location lookup isn&#39;t set up on this server yet/);
+            assert.match(form, /value="Mapless villa"/);
+
+            // a token Mapbox rejects (the test token is malformed, so no request leaves the machine)
+            process.env.MAP_TOKEN = 'pk.test-token';
+            _csrf = await client.token('/listings/new');
+            res = await client.postMultipart(`/listings?_csrf=${_csrf}`, { ...fields, 'listing[image]': png() });
+            assert.equal(res.location, '/listings/new');
+            form = (await client.get('/listings/new')).text;
+            assert.match(form, /Couldn&#39;t reach the map service/);
+            assert.equal(await Listing.countDocuments({ title: 'Mapless villa' }), 0);
+
+            // moving an existing listing without a token
+            delete process.env.MAP_TOKEN;
+            const listing = await createListing({ owner: owner._id });
+            _csrf = await client.token(`/listings/${listing._id}/edit`);
+            res = await client.postMultipart(`/listings/${listing._id}?_method=PUT&_csrf=${_csrf}`, {
+                ...fields, 'listing[image]': new File([], ''),
+            });
+            assert.equal(res.location, `/listings/${listing._id}/edit`);
+            assert.match((await client.get(`/listings/${listing._id}/edit`)).text, /Location lookup isn&#39;t set up/);
+            assert.equal((await Listing.findById(listing._id)).location, 'Goa');
+        } finally {
+            process.env.MAP_TOKEN = token;
+        }
+    });
+
     it('lets the owner edit, and sends invalid edits back with their input', async () => {
         const client = new Client();
         const owner = await client.signup('editor');

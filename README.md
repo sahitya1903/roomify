@@ -10,7 +10,7 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
 - Create, edit and delete listings with a title, description, price, location, country, category and photo.
 - Only the owner of a listing can edit or delete it.
 - Each listing page shows an interactive Mapbox map with a marker at the listing's location. Without a Mapbox token the page shows the location as text instead, and Mapbox is only loaded on pages that show a map.
-- A "My listings" page shows the logged-in user's own listings.
+- A "My listings" page shows the logged-in user's own listings. Visitors who aren't logged in see "Become a host", which takes them to log in and then straight to the new-listing form.
 
 **Finding a place**
 - Search by title, location or country.
@@ -40,8 +40,14 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
 
 **Images**
 - Photos are uploaded to Cloudinary only after the listing passes validation and its location is found.
+- A preview of the chosen photo is shown before uploading.
 - Replaced and deleted photos are removed from Cloudinary.
 - Images are served resized and in modern formats for each page.
+
+**Layout**
+- Pages fit phone screens as well as desktops.
+- Each page has its own browser-tab title, such as the listing's name.
+- Long lists of pages collapse with "…" in the pagination.
 
 ## Tech stack
 
@@ -65,8 +71,8 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
 
 - Node.js 24 or later
 - A MongoDB database (MongoDB Atlas or a local install)
-- A Cloudinary account
-- A Mapbox access token
+- A Cloudinary account (for uploading listing photos)
+- A Mapbox access token (for maps, and needed to create or move listings, since their location is looked up on Mapbox; without it the app still runs and listings can be browsed, and the new-listing form explains that location lookup isn't set up)
 
 ### Setup
 
@@ -129,7 +135,9 @@ It is a server-rendered Express app (MVC structure, EJS templates) backed by Mon
 npm test
 ```
 
-The tests start the real app against a temporary in-memory MongoDB, so they need no `.env` file and don't touch your database. They cover pages and security headers, CSRF protection, sign-up and login, search, filters, sorting and pagination, reviews, permissions, uploads and rate limiting. Cloudinary and Mapbox are not called during tests.
+The tests start the real app against a temporary in-memory MongoDB, so they need no `.env` file and don't touch your database. They cover pages, titles and security headers, CSRF protection, sign-up and login, search, filters, sorting and pagination, reviews, permissions, uploads, the seed script and rate limiting. Cloudinary and Mapbox are not called during tests.
+
+To check the code style as well, run `npm run lint`.
 
 ## Docker
 
@@ -138,7 +146,7 @@ The `Dockerfile` builds a production image on `node:24-alpine`. It installs only
 To run the published image:
 
 ```bash
-docker run -p 8080:8080 \
+docker run -d --name roomify --restart unless-stopped -p 8080:8080 \
   -e ATLASDB_URL=<your MongoDB connection string> \
   -e SECRET=<your session secret> \
   -e MAP_TOKEN=<your Mapbox token> \
@@ -149,6 +157,8 @@ docker run -p 8080:8080 \
 ```
 
 To build it yourself instead: `docker build -t roomify .`
+
+If MongoDB can't be reached at startup, the app logs "Could not connect to DB" and exits after about 30 seconds; the `--restart` option above makes Docker try again. To load the sample listings into the database the container uses, run `docker exec roomify npm run seed`.
 
 ## Continuous integration
 
@@ -181,8 +191,9 @@ roomify/
 │   ├── listings/        Listings, listing page, new/edit forms, My listings
 │   ├── reviews/         Edit review form
 │   ├── users/           Sign-up and login
-│   └── pages/           Privacy and Terms
-├── public/              CSS and browser JavaScript (map, form checks, filters)
+│   ├── pages/           Privacy and Terms
+│   └── error.ejs        Error page
+├── public/              CSS, browser JavaScript (map, form checks, filters, image preview) and favicon
 ├── utils/               Categories, prices, image URLs, flash messages, error helpers
 ├── init/                Sample data and database scripts
 ├── test/                End-to-end tests
@@ -192,11 +203,11 @@ roomify/
 
 ## Roadmap
 
-- Bookings: check-in and check-out dates, availability, and payments (Razorpay or Stripe)
-- A host dashboard for managing bookings
-- Saving listings to a wishlist
-- Several photos per listing
-- Searching by area on a map
+- Wishlist: save listings with a heart and see them on a "Saved" page
+- Host profile pages: a host's listings, review count and average rating
+- Several photos per listing, with a gallery on the listing page
+- Searching by area on a map of the results
+- Bookings: check-in and check-out dates, availability, the total with GST, "My trips" for guests and a booking list for hosts, then payments (Razorpay or Stripe)
 - Password reset and email verification
 - A React frontend backed by a JSON API
 
